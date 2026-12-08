@@ -1,0 +1,215 @@
+/* See LICENSE file for copyright and license details. */
+#include <libsimple.h>
+#include <libsimple-arg.h>
+#include <xcb/randr.h>
+#include <xcb/xcb.h>
+
+
+#if defined(__GNUC__)
+# pragma GCC diagnostic ignored "-Waggregate-return"
+# pragma GCC diagnostic ignored "-Wunsuffixed-float-constants"
+# define PURE __attribute__((__pure__))
+# define PRINTF_FORMAT(FMT, FIRST) __attribute__((__format__(gnu_printf, FMT, FIRST)))
+#else
+# define PURE
+# define PRINTF_FORMAT
+#endif
+
+
+#define MAXELEMS(PTR) (SIZE_MAX / sizeof(*(PTR)))
+#define STR(S) S, STRLEN(S)
+
+#define NONE SIZE_MAX
+#define MIN_KEYCODE 1u
+#define MAX_KEYCODE 0x2FFu
+
+#define EREALLOCARRAY(VARIABLE, COUNT)\
+	((VARIABLE) = ereallocarray((VARIABLE), (COUNT), sizeof(*(VARIABLE))))
+
+#define EREALLOC(VARIABLE, SIZE)\
+	((VARIABLE) = erealloc((VARIABLE), (SIZE)))
+
+
+#ifndef INSTALLED_CONFIG
+# define INSTALLED_CONFIG PREFIX "/share/xrosk/config"
+#endif
+
+
+enum keycode_state {
+	PRESSED,
+	RELEASED,
+};
+
+enum key_mode {
+	NORMAL,
+	STICKY,
+	IMMEDIATE_RELEASE,
+	ON_RELEASE,
+};
+
+struct keyboard_geometry {
+	uint16_t scale_x, scale_y;
+	uint16_t padding_x, padding_y;
+	uint16_t margin_left, margin_right;
+	uint16_t margin_top, margin_bottom;
+	uint16_t kill_left, kill_right;
+	uint16_t kill_top, kill_bottom;
+};
+
+struct text_metrics {
+	int16_t left;
+	int16_t ascent;
+	int16_t descent;
+	int16_t width;
+};
+
+struct key {
+	size_t text_off;
+	struct text_metrics metrics;
+	size_t rectangles_off, nrectangles;
+	size_t pressed_keycodes_off, npressed_keycodes;
+	size_t released_keycodes_off, nreleased_keycodes;
+	enum key_mode mode;
+	uint8_t has_custom_text : 1;
+	uint8_t active : 1;
+};
+
+struct arrangement {
+	size_t name_off;
+	struct keyboard_geometry geometry;
+	size_t rectangles_off, nrectangles;
+	size_t keycodes_off, nkeycodes;
+	size_t keys_off, nkeys;
+};
+
+struct configurations {
+	struct xcb_rectangle_t *rectangles;
+	struct xcb_rectangle_t *displayed_rectangles;
+	struct xcb_rectangle_t *scaled_rectangles;
+	size_t nrectangles;
+	uint16_t *keycodes;
+	size_t nkeycodes;
+	struct key *keys;
+	size_t nkeys;
+	struct arrangement *arrangements;
+	size_t narrangements;
+	char *text;
+};
+
+
+/* config.c */
+extern const char *selected_config_file;
+extern char *home_config_file;
+extern struct configurations conf;
+int reload_configurations(void);
+
+
+/* geometry.c */
+PURE int in_rectangle(const struct xcb_rectangle_t *rect, int16_t x, int16_t y);
+PURE int in_monitor(const struct xcb_randr_monitor_info_t *rect, int16_t x, int16_t y);
+void scale_rectangles(double scale, int16_t x_offset, int16_t y_offset);
+void keyboard_rectangle(struct xcb_rectangle_t *rectangle_out);
+void arrange_keys(void);
+
+
+/* keyboard.c */
+extern struct arrangement *arrangement;
+extern size_t kbd_hover;
+PURE struct key *key_at(int16_t x, int16_t y);
+PURE int key_contains(const struct key *key, int16_t x, int16_t y);
+PURE int key_order_compare(const struct key *a, const struct key *b, const struct configurations *c);
+void draw_key(struct key *key);
+void update_keyboard_hover(int redraw);
+void keyboard_press(int16_t x, int16_t y);
+void keyboard_release(int primary);
+
+
+/* menu.c */
+extern uint32_t menu_border;
+extern uint32_t menuitem_background;
+extern uint32_t menuitem_background_hover;
+extern uint32_t menuitem_foreground;
+extern uint32_t menuitem_foreground_hover;
+extern uint16_t menu_width;
+extern uint16_t menu_height;
+extern uint16_t menuitem_height;
+extern size_t menu_hover;
+extern int8_t menu_visible;
+void calculate_menu_geometry(void);
+void hide_menu(void);
+void show_menu(int16_t root_x, int16_t root_y);
+PURE size_t menuitem_at(int16_t x, int16_t y);
+void draw_menuitem(size_t index);
+void draw_menu(void);
+void menu_motion(int16_t x, int16_t y);
+void menu_leave(void);
+void menu_click(int16_t x, int16_t y);
+
+
+/* output.c */
+void emit_key_transition(const struct key *key);
+
+
+/* text.c */
+extern xcb_font_t font;
+void load_font(void);
+void transcode_text(xcb_char2b_t **out, size_t *sizep, size_t *len_out, const char *text);
+void measure_text(struct text_metrics *mtx_out, const char *text);
+void draw_text(xcb_drawable_t drawable, int16_t x, int16_t y, uint16_t width, uint16_t height, const char *text,
+               const struct text_metrics *metrics, uint32_t foreground, uint32_t background, int centred, int always);
+
+
+/* window.c */
+extern uint32_t window_background;
+extern uint32_t key_inactive;
+extern uint32_t key_inactive_hover;
+extern uint32_t key_active;
+extern uint32_t key_active_hover;
+extern uint32_t key_text_active;
+extern uint32_t key_text_active_hover;
+extern uint32_t key_text_inactive;
+extern uint32_t key_text_inactive_hover;
+extern xcb_window_t window;
+extern xcb_window_t menu;
+extern int window_mapped;
+extern struct text_metrics reload_metrics;
+extern struct text_metrics exit_metrics;
+extern uint16_t window_width;
+extern uint16_t window_height;
+void initial_position(int16_t *x, int16_t *y);
+void window_margins(uint16_t *width, uint16_t *height);
+void calculate_window_geometry(void);
+void init_ui_elements(void);
+void draw_window(void);
+void window_leave(void);
+
+
+/* x.c */
+extern xcb_gcontext_t fill_gc;
+extern xcb_gcontext_t text_gc;
+extern xcb_connection_t *connection;
+void load_atoms(void);
+void monitor_at(xcb_rectangle_t *rect_out, int16_t x, int16_t y);
+void primary_monitor(xcb_rectangle_t *rect_out);
+void resize_window_for_arrangement(void);
+void create_windows(void);
+void connect_to_display(void);
+void event_none(xcb_generic_event_t *event);
+void event_expose(xcb_generic_event_t *event);
+void event_configure_notify(xcb_generic_event_t *event);
+void event_map_notify(xcb_generic_event_t *event);
+void event_unmap_notify(xcb_generic_event_t *event);
+void event_motion_notify(xcb_generic_event_t *event);
+void event_leave_notify(xcb_generic_event_t *event);
+void event_button_press(xcb_generic_event_t *event);
+void event_button_release(xcb_generic_event_t *event);
+
+
+/* xrosk.c */
+extern int running;
+extern int hide_keycodes;
+extern int hide_custom_text;
+extern int start_maximised;
+extern int start_fullscreen;
+extern int start_above;
+extern int start_sticky;

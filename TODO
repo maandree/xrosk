@@ -1,0 +1,27 @@
+High priority:
+	When changing arrangement, only keys that no longer exist, by keycode, shall be released.
+
+Medium priority:
+	Add directives to override key modes in included files.
+	Eliminate blinking on resizing.
+	Add "alias" directive so you can for example write "iso105-o" instead of "ISO105, ortholinear".
+	Count the number of keys with a keycode that are held down, and report change on 0→1 and 1→0.
+	Reload shall keep the selected arrangement if it is still, by name, available.
+
+Low priority:
+	Use radiobuttons (maybe just mark as active) on the arrangement menuitems.
+	Add configuration options for colours.
+
+Later:
+	Add LEDs.
+	Add README.
+	Add man page.
+	Resolve issues marked "XXX".
+	Maybe add arrangement groups (nested menu).
+	Allow use of different colours for different button types.
+	Support for input via gamepad.
+
+Test:
+	-m
+	-t
+	-s

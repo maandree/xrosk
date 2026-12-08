@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=xrosk
+Comment=Keyboard emulator
+Exec=xrosk
+Icon=keyboard
+Terminal=false
+Categories=Programming;

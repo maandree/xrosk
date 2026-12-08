@@ -1,0 +1,63 @@
+h-kill 0 2;
+v-kill 0 2;
+margin 16;
+
+arrangement "Universal";
+include "arrangements/universal";
+
+arrangement "Universal, ortholinear";
+include "arrangements/universal-o";
+
+arrangement "Common";
+include "arrangements/common";
+
+arrangement "Common, ortholinear";
+include "arrangements/common-o";
+
+arrangement "ISO105";
+include "arrangements/iso105";
+
+arrangement "ISO105, ortholinear";
+include "arrangements/iso105-o";
+
+arrangement "ANSI105";
+include "arrangements/iso105";
+
+arrangement "ANSI105, ortholinear";
+include "arrangements/iso105-o";
+
+arrangement "ISO104";
+include "arrangements/iso104";
+
+arrangement "ISO104, ortholinear";
+include "arrangements/iso104-o";
+
+arrangement "ANSI104";
+include "arrangements/iso104";
+
+arrangement "ANSI104, ortholinear";
+include "arrangements/iso104-o";
+
+arrangement "X104";
+include "arrangements/x104";
+
+arrangement "X104, ortholinear";
+include "arrangements/x104-o";
+
+arrangement "ABNT107";
+include "arrangements/abnt107";
+
+arrangement "ABNT107, ortholinear";
+include "arrangements/abnt107-o";
+
+arrangement "KS106";
+include "arrangements/ks106";
+
+arrangement "KS106, ortholinear";
+include "arrangements/ks106-o";
+
+arrangement "JIS109";
+include "arrangements/jis109";
+
+arrangement "JIS109, ortholinear";
+include "arrangements/jis109-o";

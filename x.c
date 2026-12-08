@@ -1,0 +1,470 @@
+/* See LICENSE file for copyright and license details. */
+#include "common.h"
+
+
+#define APP_NAME "xrosk"
+#define APP_TITLE "xrosk"
+#define APP_ICON_NAME "keyboard"
+
+
+#define LIST_ATOMS(X, D)\
+	  X(WM_HINTS)\
+	D X(WM_NORMAL_HINTS)\
+	D X(WM_CLASS)\
+	D X(_NET_WM_NAME)\
+	D X(_NET_WM_ICON_NAME)\
+	D X(_NET_WM_WINDOW_TYPE)\
+	D X(_NET_WM_WINDOW_TYPE_UTILITY)\
+	D X(_NET_WM_STATE)\
+	D X(_NET_WM_STATE_ABOVE)\
+	D X(_NET_WM_STATE_FULLSCREEN)\
+	D X(_NET_WM_STATE_MAXIMIZED_HORZ)\
+	D X(_NET_WM_STATE_MAXIMIZED_VERT)\
+	D X(_NET_WM_STATE_STICKY)\
+	D X(_NET_WM_DESKTOP)\
+	D X(UTF8_STRING)
+
+
+static struct atoms {
+#define X(A) xcb_atom_t A
+	LIST_ATOMS(X, ;);
+#undef X
+} atoms;
+
+static xcb_screen_t *screen;
+static uint8_t pressing;
+
+xcb_connection_t *connection;
+xcb_gcontext_t fill_gc;
+xcb_gcontext_t text_gc;
+
+
+void
+load_atoms(void)
+{
+#define X(A) xcb_intern_atom_cookie_t cookie_##A = xcb_intern_atom(connection, 0, (uint16_t)STRLEN(#A), #A)
+	LIST_ATOMS(X, ;);
+#undef X
+	xcb_intern_atom_reply_t *reply;
+
+#define X(A)\
+	do {\
+		reply = xcb_intern_atom_reply(connection, cookie_##A, NULL);\
+		if (!reply)\
+			eprintf("could not intern atom %s", #A); /* XXX include cause */\
+		atoms.A = reply->atom;\
+		free(reply);\
+	} while (0)
+	LIST_ATOMS(X, ;);
+#undef X
+}
+
+
+void
+monitor_at(xcb_rectangle_t *rect_out, int16_t x, int16_t y)
+{
+	xcb_randr_get_monitors_cookie_t cookie;
+	xcb_randr_get_monitors_reply_t *reply;
+	xcb_randr_monitor_info_iterator_t iterator;
+	xcb_randr_monitor_info_t *m, *monitor = NULL;
+	uint32_t minheight = UINT32_MAX;
+
+	rect_out->x = 0;
+	rect_out->y = 0;
+	rect_out->width = screen->width_in_pixels;
+	rect_out->height = screen->height_in_pixels;
+
+	cookie = xcb_randr_get_monitors(connection, screen->root, 1);
+	reply = xcb_randr_get_monitors_reply(connection, cookie, NULL);
+	if (!reply)
+		return;
+
+	iterator = xcb_randr_get_monitors_monitors_iterator(reply);
+	for (; iterator.rem > 0; xcb_randr_monitor_info_next(&iterator)) {
+		m = iterator.data;
+		if (!in_monitor(m, x, y))
+			continue;
+		if (m->primary ? m->height <= minheight : m->height < minheight) {
+			monitor = m;
+			minheight = minheight;
+		}
+	}
+	if (monitor) {
+		rect_out->x = monitor->x;
+		rect_out->y = monitor->y;
+		rect_out->width = monitor->width;
+		rect_out->height = monitor->height;
+	}
+
+	free(reply);
+}
+
+
+void
+primary_monitor(xcb_rectangle_t *rect_out)
+{
+	xcb_randr_get_monitors_cookie_t cookie;
+	xcb_randr_get_monitors_reply_t *reply;
+	xcb_randr_monitor_info_iterator_t iterator;
+	xcb_randr_monitor_info_t *monitor = NULL;
+
+	rect_out->x = 0;
+	rect_out->y = 0;
+	rect_out->width = screen->width_in_pixels;
+	rect_out->height = screen->height_in_pixels;
+
+	cookie = xcb_randr_get_monitors(connection, screen->root, 1);
+	reply = xcb_randr_get_monitors_reply(connection, cookie, NULL);
+	if (!reply)
+		return;
+
+	iterator = xcb_randr_get_monitors_monitors_iterator(reply);
+	for (; iterator.rem > 0; xcb_randr_monitor_info_next(&iterator)) {
+		if (!monitor || iterator.data->primary) {
+			monitor = iterator.data;
+			if (monitor->primary)
+				break;
+		}
+	}
+	if (monitor) {
+		rect_out->x = monitor->x;
+		rect_out->y = monitor->y;
+		rect_out->width = monitor->width;
+		rect_out->height = monitor->height;
+	}
+
+	free(reply);
+}
+
+
+static void
+set_minimum_dimension(void)
+{
+	uint32_t normal_hints[18] = {0u};
+	uint16_t minimum_width, minimum_height;
+	window_margins(&minimum_width, &minimum_height);
+	normal_hints[0] = 1u << 4; /* PMinSize */
+	normal_hints[5] = (uint32_t)MAX(minimum_width, 1u);
+	normal_hints[6] = (uint32_t)MAX(minimum_height, 1u);
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms.WM_NORMAL_HINTS,
+	                    atoms.WM_NORMAL_HINTS, 32u, (uint32_t)ELEMSOF(normal_hints), normal_hints);
+}
+
+
+void
+resize_window_for_arrangement(void)
+{
+	uint32_t dimensions[2];
+	scale_rectangles(1.0, 0.0, 0.0);
+	calculate_window_geometry();
+	dimensions[0] = (uint32_t)window_width;
+	dimensions[1] = (uint32_t)window_height;
+	xcb_configure_window(connection, window, XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT, dimensions);
+	set_minimum_dimension();
+	arrange_keys();
+	draw_window();
+}
+
+
+static void
+set_initial_window_state(void)
+{
+	xcb_atom_t states[5];
+	size_t nstates = 0u;
+
+	if (start_maximised) {
+		states[nstates++] = atoms._NET_WM_STATE_MAXIMIZED_HORZ;
+		states[nstates++] = atoms._NET_WM_STATE_MAXIMIZED_VERT;
+	}
+	if (start_fullscreen)
+		states[nstates++] = atoms._NET_WM_STATE_FULLSCREEN;
+	if (start_above)
+		states[nstates++] = atoms._NET_WM_STATE_ABOVE;
+	if (start_sticky) {
+		states[nstates++] = atoms._NET_WM_STATE_STICKY;
+		xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms._NET_WM_DESKTOP,
+		                    XCB_ATOM_CARDINAL, 32u, 1u, &(uint32_t){UINT32_MAX});
+	}
+	if (nstates)
+		xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms._NET_WM_STATE,
+		                    XCB_ATOM_ATOM, 32u, (uint32_t)nstates, states);
+}
+
+
+static void
+request_initial_window_state(void)
+{
+#define SEND_EVENT()\
+	xcb_send_event(connection, 0, screen->root,\
+	               XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT | XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY,\
+	               (const char *)&event)
+
+	xcb_client_message_event_t event = {0};
+
+	event.response_type = XCB_CLIENT_MESSAGE;
+	event.format = 32u;
+	event.window = window;
+
+	event.type = atoms._NET_WM_STATE;
+	event.data.data32[0] = 1u; /* _NET_WM_STATE_ADD */
+	event.data.data32[3] = 1u; /* source indication: application */
+
+	if (start_maximised) {
+		event.data.data32[1] = atoms._NET_WM_STATE_MAXIMIZED_HORZ;
+		event.data.data32[2] = atoms._NET_WM_STATE_MAXIMIZED_VERT;
+		SEND_EVENT();
+	}
+
+	event.data.data32[2] = XCB_ATOM_NONE;
+
+	if (start_fullscreen) {
+		event.data.data32[1] = atoms._NET_WM_STATE_FULLSCREEN;
+		SEND_EVENT();
+	}
+
+	if (start_above) {
+		event.data.data32[1] = atoms._NET_WM_STATE_ABOVE;
+		SEND_EVENT();
+	}
+
+	if (start_sticky) {
+		event.data.data32[1] = atoms._NET_WM_STATE_STICKY;
+		SEND_EVENT();
+
+		event.type = atoms._NET_WM_DESKTOP;
+		event.data.data32[0] = UINT32_MAX;
+		event.data.data32[1] = 1u; /* source indication: application */
+		event.data.data32[2] = 0u;
+		event.data.data32[3] = 0u;
+		SEND_EVENT();
+	}
+}
+
+
+static void
+create_main_window(void)
+{
+	uint32_t window_values[] = {
+		window_background,
+		XCB_EVENT_MASK_EXPOSURE |
+		XCB_EVENT_MASK_BUTTON_PRESS |
+		XCB_EVENT_MASK_BUTTON_RELEASE |
+		XCB_EVENT_MASK_POINTER_MOTION |
+		XCB_EVENT_MASK_LEAVE_WINDOW |
+		XCB_EVENT_MASK_STRUCTURE_NOTIFY
+	};
+	uint32_t wm_hints[9] = {0u};
+	const char wm_class[] = APP_NAME "\0" "xrosk";
+	int16_t initial_x, initial_y;
+
+	initial_position(&initial_x, &initial_y);
+
+	window = xcb_generate_id(connection);
+	xcb_create_window(connection, XCB_COPY_FROM_PARENT, window,
+	                  screen->root, initial_x, initial_y, window_width, window_height, 0u,
+	                  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
+	                  XCB_CW_BACK_PIXEL |
+	                  XCB_CW_EVENT_MASK,
+	                  window_values);
+
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, XCB_ATOM_WM_NAME,
+	                    XCB_ATOM_STRING, 8u, (uint32_t)STRLEN(APP_TITLE), APP_TITLE);
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, XCB_ATOM_WM_ICON_NAME,
+	                    XCB_ATOM_STRING, 8u, (uint32_t)STRLEN(APP_ICON_NAME), APP_ICON_NAME);
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms._NET_WM_NAME,
+	                    atoms.UTF8_STRING, 8u, (uint32_t)STRLEN(APP_TITLE), APP_TITLE);
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms._NET_WM_ICON_NAME,
+	                    atoms.UTF8_STRING, 8u, (uint32_t)STRLEN(APP_ICON_NAME), APP_ICON_NAME);
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms.WM_CLASS,
+	                    XCB_ATOM_STRING, 8u, (uint32_t)ELEMSOF(wm_class), wm_class);
+
+	wm_hints[0] = 1u << 0; /* InputHint */
+	wm_hints[1] = 0u;
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms.WM_HINTS,
+	                    atoms.WM_HINTS, 32u, (uint32_t)ELEMSOF(wm_hints), wm_hints);
+
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms._NET_WM_WINDOW_TYPE,
+	                    XCB_ATOM_ATOM, 32u, 1u, &atoms._NET_WM_WINDOW_TYPE_UTILITY);
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, XCB_ATOM_WM_TRANSIENT_FOR,
+	                    XCB_ATOM_WINDOW, 32u, 1u, &screen->root);
+
+	set_initial_window_state();
+	set_minimum_dimension();
+}
+
+
+static void
+create_menu_window(void)
+{
+	uint32_t menu_values[] = {
+		menuitem_background, 1u, 1u,
+		XCB_EVENT_MASK_EXPOSURE |
+		XCB_EVENT_MASK_BUTTON_PRESS |
+		XCB_EVENT_MASK_POINTER_MOTION |
+		XCB_EVENT_MASK_LEAVE_WINDOW
+	};
+
+	menu = xcb_generate_id(connection);
+	xcb_create_window(connection, XCB_COPY_FROM_PARENT, menu,
+	                  screen->root, 0, 0, menu_width, menu_height, 0u,
+	                  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
+	                  XCB_CW_BACK_PIXEL |
+	                  XCB_CW_EVENT_MASK |
+	                  XCB_CW_OVERRIDE_REDIRECT |
+	                  XCB_CW_SAVE_UNDER,
+	                  menu_values);
+}
+
+
+void
+create_windows(void)
+{
+	init_ui_elements();
+
+	scale_rectangles(1.0, 0.0, 0.0);
+	calculate_window_geometry();
+	arrange_keys();
+	calculate_menu_geometry();
+
+	create_main_window();
+	create_menu_window();
+
+	fill_gc = xcb_generate_id(connection);
+	text_gc = xcb_generate_id(connection);
+	xcb_create_gc(connection, fill_gc, window, XCB_GC_FOREGROUND, &window_background);
+	xcb_create_gc(connection, text_gc, window, XCB_GC_FOREGROUND | XCB_GC_FONT,
+	              &(uint32_t[]){key_text_inactive, font});
+
+	xcb_map_window(connection, window);
+	request_initial_window_state();
+}
+
+
+void
+connect_to_display(void)
+{
+	int screen_number;
+	xcb_screen_iterator_t iterator;
+
+	connection = xcb_connect(NULL, &screen_number);
+	if (!connection || xcb_connection_has_error(connection))
+		eprintf("could not connect to the X server"); /* XXX include cause */
+
+	iterator = xcb_setup_roots_iterator(xcb_get_setup(connection));
+	while (screen_number-- > 0 && iterator.rem)
+		xcb_screen_next(&iterator);
+	screen = iterator.data;
+
+	if (!screen)
+		eprintf("could not find an X screen");
+
+	load_atoms();
+}
+
+
+void
+event_none(xcb_generic_event_t *event)
+{
+	xcb_generic_error_t *e = (void *)(unsigned char *)event;
+	weprintf("X server error %u", e->error_code);
+}
+
+
+void
+event_expose(xcb_generic_event_t *event)
+{
+	xcb_expose_event_t *e = (void *)(unsigned char *)event;
+	if (e->window == window)
+		draw_window();
+	else if (e->window == menu)
+		draw_menu();
+}
+
+
+void
+event_configure_notify(xcb_generic_event_t *event)
+{
+	xcb_configure_notify_event_t *e = (void *)(unsigned char *)event;
+	if (e->window == window) {
+		window_width = e->width;
+		window_height = e->height;
+		arrange_keys();
+		draw_window();
+	}
+}
+
+
+void
+event_map_notify(xcb_generic_event_t *event)
+{
+	xcb_map_notify_event_t *e = (void *)(unsigned char *)event;
+	if (e->window == window) {
+		window_mapped = 1;
+		update_keyboard_hover(1);
+	}
+}
+
+
+void
+event_unmap_notify(xcb_generic_event_t *event)
+{
+	xcb_unmap_notify_event_t *e = (void *)(unsigned char *)event;
+	if (e->window == window)
+		window_mapped = 0;
+}
+
+
+void
+event_motion_notify(xcb_generic_event_t *event)
+{
+	xcb_motion_notify_event_t *e = (void *)(unsigned char *)event;
+	if (e->event == window && !menu_visible && !pressing)
+		update_keyboard_hover(1);
+	else if (e->event == menu && menu_visible)
+		menu_motion(e->event_x, e->event_y);
+}
+
+
+void
+event_leave_notify(xcb_generic_event_t *event)
+{
+	xcb_leave_notify_event_t *e = (void *)event;
+	if (e->event == window && !pressing)
+		window_leave();
+	else if (e->event == menu)
+		menu_leave();
+}
+
+
+void
+event_button_press(xcb_generic_event_t *event)
+{
+	xcb_button_press_event_t *e = (void *)event;
+	if (menu_visible) {
+		if (e->event == menu && e->detail == 1u)
+			menu_click(e->event_x, e->event_y);
+		hide_menu();
+	} else if (e->event == window) {
+		if (e->detail == 1u || e->detail == 2u) {
+			if (!pressing)
+				keyboard_press(e->event_x, e->event_y);
+			pressing |= e->detail;
+		} else if (e->detail == 3u && !pressing) {
+			show_menu(e->root_x, e->root_y);
+		}
+	}
+}
+
+
+void
+event_button_release(xcb_generic_event_t *event)
+{
+	xcb_button_release_event_t *e = (void *)event;
+	if (e->event == window) {
+		if (pressing && (e->detail == 1u || e->detail == 2u)) {
+			pressing &= (uint8_t)~e->detail;
+			if (!pressing)
+				keyboard_release(e->detail == 1u);
+		}
+	}
+}

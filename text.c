@@ -1,0 +1,138 @@
+/* See LICENSE file for copyright and license details. */
+#include "common.h"
+
+
+#define FONT "fixed"
+
+
+xcb_font_t font;
+
+
+void
+load_font(void)
+{
+	font = xcb_generate_id(connection);
+	xcb_open_font(connection, font, (uint32_t)STRLEN(FONT), FONT);
+}
+
+
+void
+transcode_text(xcb_char2b_t **out, size_t *sizep, size_t *len_out, const char *text)
+{
+	const unsigned char *utext = (const unsigned char *)text;
+	uint8_t utf16excess = 0u;
+	uint16_t high1, high2, high, low1, low2, low;
+	size_t i, j;
+
+	/* The safety of this function relies on validation during configuration parsing */
+
+	*len_out = 0u;
+	for (i = 0u; utext[i]; i++) {
+		if ((utext[i] & 0xF0u) == 0xF0u) {
+			/* 1110xxxx 10xxxxxx 10xxxxxx -> 4 + 6 + 6 = 16 */
+			*len_out += 2u;
+		} else if ((utext[i] & 0xC0u) != 0x80u) {
+			*len_out += 1u;
+		}
+	}
+
+	if (*len_out > *sizep)
+		EREALLOCARRAY(*out, *sizep = *len_out);
+
+	for (i = 0u, j = 0u; utext[i]; i++) {
+		if (!(utext[i] & 0x80u)) {
+			/* 0xxxxxxx */
+			(*out)[j].byte1 = 0u;
+			(*out)[j++].byte2 = utext[i];
+		} else if (!(utext[i] & 0x40u)) {
+			utf16excess = (uint8_t)((*out)[j - 1u].byte1 >> 2);
+			(*out)[j - 1u].byte1 = (uint8_t)(((*out)[j - 1u].byte1 << 6) | ((*out)[j - 1u].byte2 >> 2));
+			(*out)[j - 1u].byte2 = (uint8_t)(((*out)[j - 1u].byte2 << 6) | (utext[i] & 0x3Fu));
+			if (utf16excess) {
+				high1 = (uint16_t)(utf16excess - 1u);
+				high2 = (uint16_t)((*out)[j - 1u].byte1 >> 2);
+				low1 = (uint16_t)((*out)[j - 1u].byte1 & 0x03u);
+				low2 = (uint16_t)((*out)[j - 1u].byte2);
+				high = (uint16_t)((high1 << 6) | high2 | (UINT16_C(0x36) /* 110110 */ << 10));
+				low = (uint16_t)((low1 << 8) | low2 | (UINT16_C(0x37) /* 110111 */ << 10));
+				(*out)[j - 1u].byte1 = (uint8_t)(high >> 8);
+				(*out)[j - 1u].byte2 = (uint8_t)high;
+				(*out)[j].byte1 = (uint8_t)(low >> 8);
+				(*out)[j++].byte2 = (uint8_t)low;
+			}
+		} else if (!(utext[i] & 0x20u)) {
+			/* 110xxxxx 10xxxxxx */
+			(*out)[j].byte1 = 0u;
+			(*out)[j++].byte2 = (uint8_t)(utext[i] & 0x1Fu);
+		} else if (!(utext[i] & 0x10u)) {
+			/* 1110xxxx 10xxxxxx 10xxxxxx */
+			(*out)[j].byte1 = 0u;
+			(*out)[j++].byte2 = (uint8_t)(utext[i] & 0x0Fu);
+		} else if (!(utext[i] & 0x08u)) {
+			/* 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx */
+			(*out)[j].byte1 = 0u;
+			(*out)[j++].byte2 = (uint8_t)(utext[i] & 0x07u);
+		}
+	}
+
+	if (j > *len_out)
+		abort();
+}
+
+
+void
+measure_text(struct text_metrics *mtx_out, const char *text)
+{
+	static xcb_char2b_t *text16 = NULL;
+	static size_t size = 0u;
+
+	xcb_query_text_extents_cookie_t cookie;
+	xcb_query_text_extents_reply_t *reply;
+	size_t length;
+
+	transcode_text(&text16, &size, &length, text); /* XXX do this when loading the config instead */
+
+	if (length > 255)
+		eprintf("text is too long"); /* TODO check this when reading the config instead */
+
+	cookie = xcb_query_text_extents(connection, font, (uint32_t)length, text16);
+
+	reply = xcb_query_text_extents_reply(connection, cookie, NULL);
+	if (reply == NULL)
+		eprintf("could not measure text \"%s\"", text); /* XXX include cause */
+	mtx_out->left = (int16_t)MIN(reply->overall_left, INT16_MAX);
+	mtx_out->ascent = reply->overall_ascent;
+	mtx_out->descent = reply->overall_descent;
+	mtx_out->width = (int16_t)MIN(reply->overall_width, INT16_MAX);
+	free(reply);
+}
+
+
+void
+draw_text(xcb_drawable_t drawable, int16_t x, int16_t y, uint16_t width, uint16_t height, const char *text,
+          const struct text_metrics *metrics, uint32_t foreground, uint32_t background, int centred, int always)
+{
+	static xcb_char2b_t *text16 = NULL;
+	static size_t size = 0u;
+
+	uint32_t values[] = {foreground, background};
+	int16_t baseline, text_x;
+	size_t length;
+
+	if (!always) {
+		if (metrics->left > 0 || metrics->width > width - (uint16_t)-metrics->left)
+			return;
+		if (metrics->ascent + metrics->descent + 4 > (int16_t)height)
+			return;
+	}
+
+	text_x = (int16_t)(x - metrics->left);
+	if (centred)
+		text_x = (int16_t)(text_x + ((int)width - metrics->width) / 2);
+
+	baseline = (int16_t)(y + ((int)height - metrics->ascent - metrics->descent) / 2 + metrics->ascent);
+
+	xcb_change_gc(connection, text_gc, XCB_GC_FOREGROUND | XCB_GC_BACKGROUND, values);
+	transcode_text(&text16, &size, &length, text);
+	xcb_image_text_16(connection, (uint8_t)length, drawable, text_gc, text_x, baseline, text16);
+}
