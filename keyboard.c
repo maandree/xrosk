@@ -31,24 +31,63 @@ key_contains(const struct key *key, int16_t x, int16_t y)
 
 
 int
-key_order_compare(const struct key *a, const struct key *b, const struct configurations *c)
+key_order_compare(const struct key *a, const struct configurations *a_config,
+                  const struct key *b, const struct configurations *b_config)
 {
 	int r;
 
 	if (a->npressed_keycodes < b->npressed_keycodes) return -1;
 	if (a->npressed_keycodes > b->npressed_keycodes) return +1;
-	r = memcmp(&c->keycodes[a->pressed_keycodes_off],
-	           &c->keycodes[b->pressed_keycodes_off],
-	           a->npressed_keycodes * sizeof(*c->keycodes));
+	r = memcmp(&a_config->keycodes[a->pressed_keycodes_off],
+	           &b_config->keycodes[b->pressed_keycodes_off],
+	           a->npressed_keycodes * sizeof(*a_config->keycodes));
 	if (r)
 		return r;
 
 	if (a->nreleased_keycodes < b->nreleased_keycodes) return -1;
 	if (a->nreleased_keycodes > b->nreleased_keycodes) return +1;
-	r = memcmp(&c->keycodes[a->released_keycodes_off],
-	           &c->keycodes[b->released_keycodes_off],
-	           a->nreleased_keycodes * sizeof(*c->keycodes));
+	r = memcmp(&a_config->keycodes[a->released_keycodes_off],
+	           &b_config->keycodes[b->released_keycodes_off],
+	           a->nreleased_keycodes * sizeof(*a_config->keycodes));
 	return r;
+}
+
+
+static void
+release_key(struct key *key)
+{
+	if (!key->active)
+		return;
+	key->active = 0u;
+	emit_key_transition(key);
+}
+
+
+void
+transfer_key_states(struct configurations *new_config, size_t arrangement_index)
+{
+	struct arrangement *old_arrangement = arrangement;
+	struct arrangement *new_arrangement = &new_config->arrangements[arrangement_index];
+	struct key *old_keys = &conf.keys[old_arrangement->keys_off];
+	struct key *new_keys = &new_config->keys[new_arrangement->keys_off];
+	size_t old_index = 0u;
+	size_t new_index = 0u;
+	int comparison;
+
+	while (old_index < old_arrangement->nkeys && new_index < new_arrangement->nkeys) {
+		comparison = key_order_compare(&old_keys[old_index], &conf, &new_keys[new_index], new_config);
+		if (comparison < 0) {
+			release_key(&old_keys[old_index++]);
+		} else if (comparison > 0) {
+			new_index++;
+		} else {
+			new_keys[new_index++].active = old_keys[old_index].active;
+			old_keys[old_index++].active = 0u;
+		}
+	}
+
+	while (old_index < old_arrangement->nkeys)
+		release_key(&old_keys[old_index++]);
 }
 
 
@@ -57,6 +96,9 @@ draw_key(struct key *key)
 {
 	int hovered = (size_t)(key - &conf.keys[arrangement->keys_off]) == kbd_hover;
 	uint32_t key_color, text_color;
+	int16_t x, y;
+	uint16_t w, h;
+	size_t i;
 
 	if (key->active) {
 		key_color = hovered ? key_active_hover : key_active;
@@ -67,18 +109,25 @@ draw_key(struct key *key)
 	}
 
 	xcb_change_gc(connection, fill_gc, XCB_GC_FOREGROUND, &key_color);
-	xcb_poly_fill_rectangle(connection, window, fill_gc, (uint32_t)key->nrectangles,
+	xcb_poly_fill_rectangle(connection, window_buffer, fill_gc, (uint32_t)key->nrectangles,
 	                        &conf.displayed_rectangles[key->rectangles_off]);
 
 	if (key->has_custom_text ? hide_custom_text : hide_keycodes)
 		return;
 
-	draw_text(window,
-	          conf.displayed_rectangles[key->rectangles_off].x,
-	          conf.displayed_rectangles[key->rectangles_off].y,
-	          conf.displayed_rectangles[key->rectangles_off].width,
-	          conf.displayed_rectangles[key->rectangles_off].height,
-	          &conf.text[key->text_off], &key->metrics, text_color, key_color, 1, 0);
+	i = key->rectangles_off;
+	if (key->nrectangles > 1u)
+		i += key->nrectangles;
+	x = conf.scaled_rectangles[i].x;
+	y = conf.scaled_rectangles[i].y;
+	w = conf.scaled_rectangles[i].width;
+	h = conf.scaled_rectangles[i].height;
+	x = (int16_t)(x + (int16_t)arrangement->geometry.kill_left);
+	y = (int16_t)(y + (int16_t)arrangement->geometry.kill_top);
+	w = (uint16_t)(w - arrangement->geometry.kill_left - arrangement->geometry.kill_right);
+	h = (uint16_t)(h - arrangement->geometry.kill_top - arrangement->geometry.kill_bottom);
+
+	draw_text(window_buffer, x, y, w, h, &conf.text[key->text_off], &key->metrics, text_color, key_color, 1, 0);
 }
 
 
@@ -109,6 +158,7 @@ update_keyboard_hover(int redraw)
 		kbd_hover = index;
 		if (previous != NONE) draw_key(&keys[previous]);
 		if (index    != NONE) draw_key(&keys[index]);
+		present_window();
 	}
 
 	free(reply);
@@ -120,6 +170,7 @@ toggle_key(struct key *key)
 {
 	key->active ^= 1u;
 	draw_key(key);
+	present_window();
 	emit_key_transition(key);
 }
 
@@ -138,6 +189,7 @@ keyboard_press(int16_t x, int16_t y)
 	} else if (kbd_hover != NONE) {
 		kbd_hover = NONE;
 		draw_key(&keys[previous]);
+		present_window();
 	}
 }
 

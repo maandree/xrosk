@@ -8,11 +8,15 @@
 #define MENU_MIN_WIDTH 100
 
 
-uint32_t menu_border = 0x606060u;
-uint32_t menuitem_background = 0x202020u;
-uint32_t menuitem_background_hover = 0x606060u;
-uint32_t menuitem_foreground = 0xFFFFFFu;
-uint32_t menuitem_foreground_hover = 0xFFFFFFu;
+uint32_t menu_border = GREY(0x60);
+uint32_t menuitem_inactive = GREY(0x20);
+uint32_t menuitem_inactive_hover = GREY(0x60);
+uint32_t menuitem_active = GREY(0x50);
+uint32_t menuitem_active_hover = GREY(0x80);
+uint32_t menuitem_text_inactive = GREY(0xFF);
+uint32_t menuitem_text_inactive_hover = GREY(0xFF);
+uint32_t menuitem_text_active = GREY(0xFF);
+uint32_t menuitem_text_active_hover = GREY(0xFF);
 
 uint16_t menu_width;
 uint16_t menu_height;
@@ -131,6 +135,7 @@ menuitem_at(int16_t x, int16_t y)
 void
 draw_menuitem(size_t index)
 {
+	size_t current_arrangement = (size_t)(arrangement - conf.arrangements);
 	int hovered = menu_hover == index;
 	xcb_rectangle_t item = {1, 0, menu_width - 2, menuitem_height};
 	const char *text;
@@ -156,8 +161,13 @@ draw_menuitem(size_t index)
 		return;
 	}
 
-	background = hovered ? menuitem_background_hover : menuitem_background;
-	foreground = hovered ? menuitem_foreground_hover : menuitem_foreground;
+	if (index == current_arrangement) {
+		background = hovered ? menuitem_active_hover : menuitem_active;
+		foreground = hovered ? menuitem_text_active_hover : menuitem_text_active;
+	} else {
+		background = hovered ? menuitem_inactive_hover : menuitem_inactive;
+		foreground = hovered ? menuitem_text_inactive_hover : menuitem_text_inactive;
+	}
 
 	xcb_change_gc(connection, fill_gc, XCB_GC_FOREGROUND, &background);
 	xcb_poly_fill_rectangle(connection, menu, fill_gc, 1, &item);
@@ -181,7 +191,7 @@ draw_menu(void)
 	};
 	size_t i;
 
-	xcb_change_gc(connection, fill_gc, XCB_GC_FOREGROUND, &menuitem_background);
+	xcb_change_gc(connection, fill_gc, XCB_GC_FOREGROUND, &menuitem_inactive);
 	for (i = 0u; i < conf.narrangements + 2u; i++)
 		draw_menuitem(i);
 
@@ -220,11 +230,14 @@ menu_click(int16_t x, int16_t y)
 {
 	size_t menuitem = menuitem_at(x, y);
 	if (menuitem < conf.narrangements) {
-		arrangement = &conf.arrangements[menuitem];
-		kbd_hover = NONE;
-		resize_window_for_arrangement();
+		if (menuitem != (size_t)(arrangement - conf.arrangements)) {
+			transfer_key_states(&conf, menuitem);
+			arrangement = &conf.arrangements[menuitem];
+			kbd_hover = NONE;
+			resize_window_for_arrangement();
+		}
 	} else if (menuitem == conf.narrangements + 0u) {
-		if (!reload_configurations())
+		if (!reload_configurations(NULL))
 			return;
 		calculate_menu_geometry();
 		xcb_configure_window(connection, menu,

@@ -57,8 +57,16 @@ struct keyboard_geometry_state {
 	uint8_t has_vkill : 1;
 };
 
+struct included_file {
+	dev_t device;
+	ino_t inode;
+};
+
 struct configurations_state {
 	struct configurations c;
+	struct included_file *included_files;
+	size_t nincluded_files;
+	size_t included_files_size;
 	size_t keycodes_size;
 	size_t rectangles_size;
 	size_t keys_size;
@@ -70,6 +78,8 @@ struct configurations_state {
 	char *error_log;
 	size_t error_log_len;
 	size_t pending_include;
+	size_t alias_arrangement;
+	const char *initial_arrangement;
 };
 
 
@@ -212,9 +222,8 @@ consume_semicolon(const char **inputp)
 
 
 static int
-parse_uint16(const char **inputp, uint16_t *value_out, uint16_t min, uint16_t max, const char *emsg)
+parse_uintmax(const char **inputp, uintmax_t *value_out, uintmax_t min, uintmax_t max, const char *emsg)
 {
-	unsigned long int value;
 	char *end;
 
 	if ((*inputp)[0] == '0') {
@@ -224,19 +233,28 @@ parse_uint16(const char **inputp, uint16_t *value_out, uint16_t min, uint16_t ma
 		}
 	} else if ('0' > (*inputp)[0] || (*inputp)[0] > '9') {
 	invalid:
-		log_errorf(*inputp, "%s [%u, %u]",
-		           emsg ? emsg : "expected unsigned decimal integers inside the range",
+		log_errorf(*inputp, "%s [%ju, %ju]",
+		           emsg ? emsg : "expected unsigned decimal integer inside the range",
 		           min, max);
 		return 0;
 	}
 
 	errno = 0;
-	value = strtoul(*inputp, &end, 10);
-	if (errno || value < min || value > max)
+	*value_out = strtoumax(*inputp, &end, 10);
+	if (errno || *value_out < min || *value_out > max)
 		goto invalid;
 	*inputp = end;
-	*value_out = (uint16_t)value;
 	return 1;
+}
+
+
+static int
+parse_uint16(const char **inputp, uint16_t *value_out, uint16_t min, uint16_t max, const char *emsg)
+{
+	uintmax_t value;
+	int ret = parse_uintmax(inputp, &value, min, max, emsg);
+	*value_out = (uint16_t)value;
+	return ret;
 }
 
 
@@ -351,8 +369,10 @@ parse_rectangles(const char **inputp, size_t *rectangles_off_out, size_t *nrecta
 {
 	const char *position = *inputp;
 	int bracketed;
+	size_t n, n2;
 
 	*rectangles_off_out = c.c.nrectangles;
+	*nrectangles_out = 0u;
 
 	bracketed = **inputp == '{';
 	if (bracketed) {
@@ -361,8 +381,11 @@ parse_rectangles(const char **inputp, size_t *rectangles_off_out, size_t *nrecta
 	}
 
 	for (;;) {
-		if (c.c.nrectangles == c.rectangles_size)
-			EREALLOCARRAY(c.c.rectangles, c.rectangles_size += 16u);
+		if (c.c.nrectangles == c.rectangles_size) {
+			c.rectangles_size += 16u;
+			EREALLOCARRAY(c.c.rectangles, c.rectangles_size);
+			EREALLOCARRAY(c.c.rectangle_neighbours, c.rectangles_size);
+		}
 
 		if (!parse_rectangle(inputp, &c.c.rectangles[c.c.nrectangles]))
 			return 0;
@@ -379,15 +402,27 @@ parse_rectangles(const char **inputp, size_t *rectangles_off_out, size_t *nrecta
 			break;
 		}
 	}
+	n = c.c.nrectangles - *rectangles_off_out;
+	c.c.nrectangles = *rectangles_off_out;
 
-	*nrectangles_out = c.c.nrectangles - *rectangles_off_out;
-	if (!*nrectangles_out) {
+	if (!n) {
 		log_errorf(position, "expected rectangle or non-empty list of rectangles");
 		return 0;
-	} else if (*nrectangles_out > UINT8_MAX) {
+	} else if (n > UINT8_MAX) {
 		log_errorf(position, "key has too many rectangles, limited to %u", (unsigned)UINT8_MAX);
 		return 0;
 	}
+
+	n2 = get_subrectangles(&c.c.rectangles[*rectangles_off_out], NULL, (uint8_t)n);
+	if (n2 + 1u > c.rectangles_size - c.c.nrectangles) {
+		c.rectangles_size = c.c.nrectangles + n2 + 1u;
+		EREALLOCARRAY(c.c.rectangles, c.rectangles_size);
+		EREALLOCARRAY(c.c.rectangle_neighbours, c.rectangles_size);
+	}
+	c.c.rectangles[*rectangles_off_out + n2] = c.c.rectangles[*rectangles_off_out];
+	n2 = get_subrectangles(&c.c.rectangles[*rectangles_off_out], &c.c.rectangle_neighbours[*rectangles_off_out], (uint8_t)n);
+	c.c.nrectangles += *nrectangles_out = n2;
+	c.c.nrectangles += 1u;
 
 	return 1;
 }
@@ -396,29 +431,78 @@ parse_rectangles(const char **inputp, size_t *rectangles_off_out, size_t *nrecta
 static int
 parse_string(const char **inputp, size_t *text_off_out)
 {
-	/* TODO add backslash-escape support */
-	/* TODO validate UTF-8 encoded */
-
-	const char *beginning;
+	const char *position, *end;
+	char *text;
+	uint_least32_t codepoint;
+	size_t i, r, w, n, len, units = 0u, width;
+	int ret = 0;
 
 	if (**inputp != '"') {
 		log_errorf(*inputp, "expected '\"'-quoted text");
 		return 0;
 	}
+	position = ++*inputp;
 
-	beginning = ++*inputp;
-	while (**inputp && **inputp != '"' && **inputp != '\n')
+	for (; **inputp && **inputp != '"' && **inputp != '\n'; ++*inputp) {
+		if (**inputp != '\\')
+			continue;
 		++*inputp;
-
+		if (!**inputp || **inputp == '\n') {
+			log_errorf(&(*inputp)[-1], "incomplete escape sequence");
+			return 0;
+		}
+	}
 	if (**inputp != '"') {
 		log_errorf(*inputp, "missing '\"'");
-		return 0;
+		goto out;
 	}
 
-	*text_off_out = add_text(beginning, (size_t)(*inputp - beginning));
-	++*inputp;
+	n = (size_t)((*inputp)++ - position);
+	*text_off_out = add_text(position, n);
+	c.text_len -= n + 1u;
+	text = &c.c.text[*text_off_out];
 
-	return 1;
+	for (r = 0u, w = 0u; r < n;) {
+		if (text[r] != '\\') {
+			text[w++] = text[r++];
+		} else if ((end = parse_string_escape(&text[++r], &text[w], &width))) {
+			r = (size_t)(end - text);
+			w += width;
+		} else {
+			log_errorf(&position[r], "invalid escape sequence");
+			goto out;
+		}
+	}
+	len = w;
+	text[w++] = '\0';
+	c.text_len += w;
+
+	for (i = 0u; i < len; i += width) {
+		width = libutf8_decode_mem(&text[i], len - i, &codepoint, LIBUTF8_RETURN_INVALID);
+		if (!width || width > len - i) {
+			log_errorf(position, "text is not valid UTF-8");
+			goto out;
+		}
+		units += codepoint > UINT16_MAX ? 2u : 1u;
+		if (!libutf8_is_valid(codepoint))
+			log_errorf(position, "text contains an invalid Unicode codepoint");
+		else if (libutf8_is_noncharacter(codepoint))
+			log_errorf(position, "text contains a noncharacter Unicode codepoint");
+		else if (codepoint <= 0x1Fu || (0x7Fu <= codepoint && codepoint <= 0x9Fu))
+			log_errorf(position, "text contains a control character");
+		else
+			continue;
+		goto out;
+	}
+
+	if (units > UINT8_MAX) {
+		log_errorf(position, "text is limited to %u UTF-16 code units", (unsigned)UINT8_MAX);
+		goto out;
+	}
+
+	ret = 1;
+out:
+	return ret;
 }
 
 
@@ -435,6 +519,99 @@ same_keycodes(const uint16_t *a, const uint16_t *b, size_t n)
 	for (i = 0u; i < n; i++)
 		if (!(keycodes[b[i] >> 3] & (uint8_t)(1u << (b[i] & 7u))))
 			return 0;
+	return 1;
+}
+
+
+static int
+parse_key_mode(const char **inputp, enum key_mode *mode_out)
+{
+	if (TRY_CONSUME_KEYWORD(*inputp, "normal"))
+		*mode_out = NORMAL;
+	else if (TRY_CONSUME_KEYWORD(*inputp, "sticky"))
+		*mode_out = STICKY;
+	else if (TRY_CONSUME_KEYWORD(*inputp, "on-release"))
+		*mode_out = ON_RELEASE;
+	else if (TRY_CONSUME_KEYWORD(*inputp, "immediate-release"))
+		*mode_out = IMMEDIATE_RELEASE;
+	else
+		return 0;
+	return 1;
+}
+
+
+static int
+parse_ordinal(const char **inputp, size_t *ordinal_out)
+{
+	uintmax_t ordinal;
+	int ret = parse_uintmax(inputp, &ordinal, 1u, SSIZE_MAX,
+	                        "expected 'any' or unsigned decimal integer inside the range");
+	*ordinal_out = (size_t)ordinal;
+	return ret;
+}
+
+
+static int
+parse_set(const char **inputp, const char *position)
+{
+	struct arrangement *a;
+	const uint16_t *keycodes;
+	struct key *key;
+	size_t keycodes_off, nkeycodes, ordinal, nmatches, i;
+	enum key_mode mode;
+	int any;
+
+	if (!parse_key_mode(inputp, &mode)) {
+		log_errorf(*inputp, "expected key mode");
+		return 0;
+	}
+
+	if (!parse_keycodes(inputp, &keycodes_off, &nkeycodes))
+		return 0;
+	keycodes = &c.c.keycodes[keycodes_off];
+	skip_whitespace(inputp);
+
+	ordinal = NONE;
+	any = 0;
+
+	if (**inputp == '[') {
+		++*inputp;
+		skip_whitespace(inputp);
+		if (TRY_CONSUME_KEYWORD(*inputp, "any]")) {
+			any = 1;
+		} else if (TRY_CONSUME_KEYWORD(*inputp, "any")) {
+			any = 1;
+			if (!TRY_CONSUME_KEYWORD(*inputp, "]"))
+				return 0;
+		} else if (parse_ordinal(inputp, &ordinal)) {
+			skip_whitespace(inputp);
+			if (!consume_symbol(inputp, ']'))
+				return 0;
+		} else {
+			return 0;
+		}
+	}
+
+	nmatches = 0u;
+
+	a = &c.c.arrangements[c.c.narrangements - 1u];
+	for (i = 0u; i < c.c.nkeys - a->keys_off; i++) {
+		key = &c.c.keys[a->keys_off + i];
+		if (key->npressed_keycodes != nkeycodes ||
+		    !same_keycodes(keycodes, &c.c.keycodes[key->pressed_keycodes_off], nkeycodes))
+			continue;
+		nmatches += 1u;
+		if (ordinal == NONE || nmatches == ordinal)
+			key->mode = mode;
+	}
+	c.c.nkeycodes = keycodes_off;
+
+	if (ordinal != NONE) {
+		if (ordinal > nmatches)
+			log_errorf(position, "ordinal %zu exceeds number of matching keys (%zu)", ordinal, nmatches);
+	} else if (!nmatches && !any) {
+		log_errorf(position, "set does not match an earlier key");
+	}
 	return 1;
 }
 
@@ -485,14 +662,7 @@ parse_key(const char **inputp, struct key *key_out)
 			c.c.keycodes[key_out->released_keycodes_off + i] = c.c.keycodes[key_out->released_keycodes_off - i];
 	}
 
-	if (TRY_CONSUME_KEYWORD(*inputp, "normal"))
-		key_out->mode = NORMAL;
-	else if (TRY_CONSUME_KEYWORD(*inputp, "sticky"))
-		key_out->mode = STICKY;
-	else if (TRY_CONSUME_KEYWORD(*inputp, "on-release"))
-		key_out->mode = ON_RELEASE;
-	else if (TRY_CONSUME_KEYWORD(*inputp, "immediate-release"))
-		key_out->mode = IMMEDIATE_RELEASE;
+	(void) parse_key_mode(inputp, &key_out->mode);
 
 	if (!parse_rectangles(inputp, &key_out->rectangles_off, &key_out->nrectangles))
 		return 0;
@@ -518,17 +688,9 @@ parse_key(const char **inputp, struct key *key_out)
 
 
 static int
-parse_include(const char **inputp)
-{
-	pending_include_position = *inputp;
-	return parse_string(inputp, &c.pending_include);
-}
-
-
-static int
 keycmp(const void *a, const void *b)
 {
-	return key_order_compare(a, b, &c.c);
+	return key_order_compare(a, &c.c, b, &c.c);
 }
 
 
@@ -551,6 +713,7 @@ parse_directive(const char **inputp)
 {
 	const char *position = *inputp;
 	uint16_t u16;
+	size_t alias_off;
 
 	if (('0' <= **inputp && **inputp <= '9') || **inputp == '{') {
 		if (!c.c.narrangements) {
@@ -578,6 +741,19 @@ parse_directive(const char **inputp)
 		if (!parse_string(inputp, &c.c.arrangements[c.c.narrangements].name_off))
 			return 0;
 		c.c.narrangements += 1u;
+
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "set")) {
+		CHECK_IN_ARRANGEMENT("set");
+		if (!parse_set(inputp, position))
+			return 0;
+
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "alias")) {
+		CHECK_IN_ARRANGEMENT("alias");
+		if (!parse_string(inputp, &alias_off))
+			return 0;
+		if (c.initial_arrangement && c.alias_arrangement == NONE &&
+		    !strcasecmp(c.initial_arrangement, &c.c.text[alias_off]))
+			c.alias_arrangement = c.c.narrangements - 1u;
 
 	} else if (TRY_CONSUME_KEYWORD(*inputp, "scale")) {
 		CHECK_IN_ARRANGEMENT("scale");
@@ -638,7 +814,8 @@ parse_directive(const char **inputp)
 			return 0;
 
 	} else if (TRY_CONSUME_KEYWORD(*inputp, "include")) {
-		if (!parse_include(inputp))
+		pending_include_position = *inputp;
+		if (!parse_string(inputp, &c.pending_include))
 			return 0;
 
 	} else {
@@ -672,6 +849,26 @@ skip_directive(const char **inputp)
 				break;
 		}
 	}
+}
+
+
+static int
+add_included_file(int fd)
+{
+	struct stat st;
+	size_t i;
+
+	if (fstat(fd, &st) < 0)
+		eprintf("fstat %s:", pathname);
+	for (i = 0u; i < c.nincluded_files; i++)
+		if (c.included_files[i].device == st.st_dev && c.included_files[i].inode == st.st_ino)
+			return 0;
+	if (c.nincluded_files == c.included_files_size)
+		EREALLOCARRAY(c.included_files, c.included_files_size += 16u);
+	c.included_files[c.nincluded_files].device = st.st_dev;
+	c.included_files[c.nincluded_files].inode = st.st_ino;
+	c.nincluded_files += 1u;
+	return 1;
 }
 
 
@@ -753,6 +950,14 @@ read_configurations(int fd)
 				goto out;
 			}
 
+			if (!add_included_file(new_fd)) {
+				log_errorf(pending_include_position, "include loop detected for '%s'", new_path);
+				close(new_fd);
+				free(new_path);
+				ret = 0;
+				goto out;
+			}
+
 			old_lineno = lineno;
 			old_line = line;
 			old_pathname = pathname;
@@ -772,16 +977,17 @@ read_configurations(int fd)
 	}
 
 out:
+	c.nincluded_files -= 1u;
 	free(buffer);
 	return ret;
 }
 
 
 int
-reload_configurations(void)
+reload_configurations(const char *initial_arrangement)
 {
-	int ret;
-	int fd;
+	int fd, ret;
+	size_t i, arrangement_index = 0u;
 
 	pathname = selected_config_file ? selected_config_file : home_config_file;
 	fd = open(pathname, O_RDONLY);
@@ -790,23 +996,29 @@ reload_configurations(void)
 		fd = open(pathname, O_RDONLY);
 	}
 	if (fd < 0) {
-		/* TODO report error */
-		return 0;
+		/* XXX report error using xmessage(1) if available */
+		eprintf("failed to open %s:", pathname);
 	}
 
 	memset(&c, 0, sizeof(c));
 	c.c.keycodes = NULL;
 	c.c.rectangles = NULL;
+	c.c.rectangle_neighbours = NULL;
 	c.c.keys = NULL;
 	c.c.text = NULL;
+	c.included_files = NULL;
 	c.ellipsis = NONE;
 	c.options.geometry.scale_x = 1u;
 	c.options.geometry.scale_y = 1u;
 	c.error_log = NULL;
 	c.pending_include = NONE;
+	c.alias_arrangement = NONE;
+	c.initial_arrangement = initial_arrangement;
 
+	add_included_file(fd);
 	ret = read_configurations(fd);
 	close(fd);
+	free(c.included_files);
 
 	finalise_arrangement(NULL);
 	if (c.error_log_len) {
@@ -822,6 +1034,7 @@ reload_configurations(void)
 	if (!ret) {
 	parse_fail:
 		free(c.c.rectangles);
+		free(c.c.rectangle_neighbours);
 		free(c.c.keycodes);
 		free(c.c.keys);
 		free(c.c.arrangements);
@@ -829,17 +1042,36 @@ reload_configurations(void)
 		return 0;
 	}
 
-	/* TODO release keys */
+	if (arrangement) {
+		for (i = 0u; i < c.c.narrangements; i++) {
+			if (!strcmp(&c.c.text[c.c.arrangements[i].name_off], &conf.text[arrangement->name_off])) {
+				arrangement_index = i;
+				break;
+			}
+		}
+		transfer_key_states(&c.c, arrangement_index);
+	} else if (initial_arrangement) {
+		for (i = 0u; i < c.c.narrangements; i++)
+			if (!strcasecmp(initial_arrangement, &c.c.text[c.c.arrangements[i].name_off]))
+				break;
+		if (i < c.c.narrangements)
+			arrangement_index = i;
+		else if (c.alias_arrangement != NONE)
+			arrangement_index = c.alias_arrangement;
+		else
+			eprintf("could not find arrangement '%s'", initial_arrangement);
+	}
 
 	c.c.scaled_rectangles = EREALLOCARRAY(conf.scaled_rectangles, c.c.nrectangles);
 	c.c.displayed_rectangles = EREALLOCARRAY(conf.displayed_rectangles, c.c.nrectangles);
 	free(conf.rectangles);
+	free(conf.rectangle_neighbours);
 	free(conf.keycodes);
 	free(conf.keys);
 	free(conf.arrangements);
 	free(conf.text);
 	conf = c.c;
-	arrangement = &conf.arrangements[0];
+	arrangement = &conf.arrangements[arrangement_index];
 
 	return 1;
 }

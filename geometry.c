@@ -74,27 +74,42 @@ keyboard_rectangle(struct xcb_rectangle_t *rectangle_out)
 
 
 static void
-trim_rectangle(struct xcb_rectangle_t *rectangle_out, const struct xcb_rectangle_t *rectangle)
+trim_rectangle(struct xcb_rectangle_t *rectangle_out, const struct xcb_rectangle_t *rectangle,
+               const struct grid_neighbours *rectangle_neighbours)
 {
-	/* TODO */
-
 	uint16_t kill;
 
 	*rectangle_out = *rectangle;
 
-	kill = MIN(arrangement->geometry.kill_left, rectangle_out->width);
-	rectangle_out->x += (int16_t)kill;
-	rectangle_out->width -= kill;
+	if (rectangle_neighbours->w && !rectangle_neighbours->n) {
+		kill = MIN(arrangement->geometry.kill_right, (uint16_t)rectangle_out->x);
+		rectangle_out->x -= (int16_t)kill;
+		rectangle_out->width += kill;
+	} else {
+		kill = MIN(arrangement->geometry.kill_left, rectangle_out->width);
+		rectangle_out->x += (int16_t)kill;
+		rectangle_out->width -= kill;
+	}
 
-	kill = MIN(arrangement->geometry.kill_right, rectangle_out->width);
-	rectangle_out->width -= kill;
+	if (rectangle_neighbours->e && rectangle_neighbours->ne)
+		rectangle_out->width += arrangement->geometry.kill_left;
+	else
+		rectangle_out->width -= MIN(arrangement->geometry.kill_right, rectangle_out->width);
 
-	kill = MIN(arrangement->geometry.kill_top, rectangle_out->height);
-	rectangle_out->y += (int16_t)kill;
-	rectangle_out->height -= kill;
+	if (rectangle_neighbours->n) {
+		kill = MIN(arrangement->geometry.kill_bottom, (uint16_t)rectangle_out->y);
+		rectangle_out->y -= (int16_t)kill;
+		rectangle_out->height += kill;
+	}
+	if (!rectangle_neighbours->n || rectangle_neighbours->w) {
+		kill = MIN(arrangement->geometry.kill_top, rectangle_out->height);
+		rectangle_out->y += (int16_t)kill;
+		rectangle_out->height -= kill;
+	}
 
-	kill = MIN(arrangement->geometry.kill_bottom, rectangle_out->height);
-	rectangle_out->height -= kill;
+	if (rectangle_neighbours->s && rectangle_neighbours->sw)
+		rectangle_out->height += arrangement->geometry.kill_top;
+	rectangle_out->height -= MIN(arrangement->geometry.kill_bottom, rectangle_out->height);
 }
 
 
@@ -127,8 +142,110 @@ arrange_keys(void)
 	for (i = 0u; i < arrangement->nkeys; i++) {
 		key = &keys[i];
 		for (j = key->rectangles_off; j < key->rectangles_off + key->nrectangles; j++)
-			trim_rectangle(&conf.displayed_rectangles[j], &conf.scaled_rectangles[j]);
+			trim_rectangle(&conf.displayed_rectangles[j], &conf.scaled_rectangles[j],
+			               &conf.rectangle_neighbours[j]);
 	}
 
 	update_keyboard_hover(0);
+}
+
+
+PURE static int
+uint16cmp(const void *av, const void *bv)
+{
+	const uint16_t *a = av, *b = bv;
+	return *a < *b ? -1 : *a > *b;
+}
+
+
+size_t
+get_subrectangles(struct xcb_rectangle_t *rectangles, struct grid_neighbours *neighbours_out, uint8_t count)
+{
+	static uint32_t grid[512][16];
+	static uint16_t xs[510], ys[510];
+	unsigned nxs = 0u, nys = 0u, i, j, n = count;
+	unsigned x, y, x1, y1, x2, y2, xw, xe;
+	uint16_t xstop, ystop;
+	uint32_t bit, bitw, bite;
+	size_t ret = 0u;
+
+	if (n <= 1u) {
+		if (neighbours_out)
+			memset(neighbours_out, 0, n * sizeof(*neighbours_out));
+		return n;
+	}
+
+	j = 0u;
+	for (i = 0u; i < n; i++) {
+		xs[j] = xstop = (uint16_t)rectangles[i].x;
+		ys[j] = ystop = (uint16_t)rectangles[i].y;
+		j++;
+		xs[j] = (uint16_t)(xstop + rectangles[i].width);
+		ys[j] = (uint16_t)(ystop + rectangles[i].height);
+		j++;
+	}
+
+	qsort(xs, j, sizeof(*xs), &uint16cmp);
+	qsort(ys, j, sizeof(*ys), &uint16cmp);
+	for (i = 1u; i < j; i++) {
+		if (xs[i] != xs[nxs]) xs[++nxs] = xs[i];
+		if (ys[i] != ys[nys]) ys[++nys] = ys[i];
+	}
+	nxs += 1u;
+	nys += 1u;
+
+	memset(grid, 0, (nys + 2u) * sizeof(*grid));
+
+	for (i = 0u; i < n; i++) {
+		xstop = (uint16_t)rectangles[i].x;
+		ystop = (uint16_t)rectangles[i].y;
+		for (x1 = 0u; xs[x1] != xstop; x1++);
+		for (y1 = 0u; ys[y1] != ystop; y1++);
+		xstop = (uint16_t)(xstop + rectangles[i].width);
+		ystop = (uint16_t)(ystop + rectangles[i].height);
+		for (x2 = x1; xs[x2] != xstop; x2++);
+		for (y2 = y1; ys[y2] != ystop; y2++);
+		for (y = y1 + 1u; y <= y2; y++) {
+			for (x = x1 + 1u; x <= x2; x++) {
+				bit = (uint32_t)1u << (x & 31u);
+				ret += (size_t)!(grid[y][x / 32u] & bit);
+				grid[y][x / 32u] |= bit;
+			}
+		}
+	}
+
+	if (!neighbours_out)
+		return ret;
+
+	memset(neighbours_out, 0, ret * sizeof(*neighbours_out));
+
+	i = 0u;
+	for (y = 1u; y <= nys; y++) {
+		for (x = 1u; x <= nxs; x++) {
+			bit = (uint32_t)1u << (x & 31u);
+			if (!(grid[y][x / 32u] & bit))
+				continue;
+			rectangles[i].x = (int16_t)xs[x - 1u];
+			rectangles[i].y = (int16_t)ys[y - 1u];
+			rectangles[i].width = (uint16_t)(xs[x] - xs[x - 1u]);
+			rectangles[i].height = (uint16_t)(ys[y] - ys[y - 1u]);
+			xw = x - 1u;
+			xe = x + 1u;
+			bitw = (uint32_t)1u << (xw & 31u);
+			bite = (uint32_t)1u << (xe & 31u);
+			if (grid[y - 1u][xw / 32u] & bitw) neighbours_out[i].nw = 1u;
+			if (grid[y - 1u][x  / 32u] & bit)  neighbours_out[i].n  = 1u;
+			if (grid[y - 1u][xe / 32u] & bite) neighbours_out[i].ne = 1u;
+			if (grid[y     ][xw / 32u] & bitw) neighbours_out[i].w  = 1u;
+			if (grid[y     ][xe / 32u] & bite) neighbours_out[i].e  = 1u;
+			if (grid[y + 1u][xw / 32u] & bitw) neighbours_out[i].sw = 1u;
+			if (grid[y + 1u][x  / 32u] & bit)  neighbours_out[i].s  = 1u;
+			if (grid[y + 1u][xe / 32u] & bite) neighbours_out[i].se = 1u;
+			i++;
+		}
+	}
+	if (i != ret)
+		abort();
+
+	return ret;
 }

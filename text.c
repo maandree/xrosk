@@ -16,6 +16,86 @@ load_font(void)
 }
 
 
+static int
+parse_hexadecimal_digit(char chr)
+{
+	if ('0' <= chr && chr <= '9') return chr - '0';
+	if ('a' <= chr && chr <= 'f') return chr - 'a' + 10;
+	if ('A' <= chr && chr <= 'F') return chr - 'A' + 10;
+	return -1;
+}
+
+
+const char *
+parse_string_escape(const char *s, char *buffer_out, size_t *len_out)
+{
+	uint_least32_t value;
+	int digit;
+	unsigned int digits;
+	char byte;
+
+	if (!*s)
+		return NULL;
+
+	switch (*s++) {
+	case '\\': byte = '\\'; break;
+	case '\'': byte = '\''; break;
+	case '"': byte = '"'; break;
+	case 'a': byte = '\a'; break;
+	case 'b': byte = '\b'; break;
+	case 'e': byte = '\033'; break;
+	case 'f': byte = '\f'; break;
+	case 'n': byte = '\n'; break;
+	case 'r': byte = '\r'; break;
+	case 't': byte = '\t'; break;
+	case 'v': byte = '\v'; break;
+
+	case 'x':
+		value = 0u;
+		digit = parse_hexadecimal_digit(*s++);
+		if (digit < 0)
+			return NULL;
+		value = (unsigned)digit << 4;
+		digit = parse_hexadecimal_digit(*s++);
+		if (digit < 0)
+			return NULL;
+		value |= (unsigned)digit;
+		byte = (char)value;
+		break;
+
+	case 'u':
+	case 'U':
+		value = 0u;
+		digits = s[-1] == 'u' ? 4u : 6u;
+		while (digits--) {
+			digit = parse_hexadecimal_digit(*s++);
+			if (digit < 0)
+				return NULL;
+			value = (value << 4) | (unsigned)digit;
+		}
+		*len_out = libutf8_encode(buffer_out, value);
+		return s;
+
+	case '0': case '1': case '2': case '3':
+	case '4': case '5': case '6': case '7':
+		value = (uint_least32_t)(s[-1] - '0');
+		for (digits = 1u; digits < 3u && '0' <= *s && *s <= '7'; digits++)
+			value = (value << 3) | (unsigned)(*(s)++ - '0');
+		if (value > UINT8_MAX)
+			return NULL;
+		byte = (char)value;
+		break;
+
+	default:
+		return NULL;
+	}
+
+	buffer_out[0u] = byte;
+	*len_out = 1u;
+	return s;
+}
+
+
 void
 transcode_text(xcb_char2b_t **out, size_t *sizep, size_t *len_out, const char *text)
 {
@@ -91,9 +171,6 @@ measure_text(struct text_metrics *mtx_out, const char *text)
 	size_t length;
 
 	transcode_text(&text16, &size, &length, text); /* XXX do this when loading the config instead */
-
-	if (length > 255)
-		eprintf("text is too long"); /* TODO check this when reading the config instead */
 
 	cookie = xcb_query_text_extents(connection, font, (uint32_t)length, text16);
 

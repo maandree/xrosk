@@ -2,19 +2,22 @@
 #include "common.h"
 
 
-uint32_t window_background = 0x000000u;
-uint32_t key_inactive = 0x404040u;
-uint32_t key_inactive_hover = 0x606060u;
-uint32_t key_active = 0xC0C0C0u;
-uint32_t key_active_hover = 0xFFFFFFu;
-uint32_t key_text_active = 0x000000u;
-uint32_t key_text_active_hover = 0x000000u;
-uint32_t key_text_inactive = 0xFFFFFFu;
-uint32_t key_text_inactive_hover = 0xFFFFFFu;
+uint32_t window_background = GREY(0x00);
+uint32_t key_inactive = GREY(0x40);
+uint32_t key_inactive_hover = GREY(0x60);
+uint32_t key_active = GREY(0xC0);
+uint32_t key_active_hover = GREY(0xFF);
+uint32_t key_text_inactive = GREY(0xFF);
+uint32_t key_text_inactive_hover = GREY(0xFF);
+uint32_t key_text_active = GREY(0x00);
+uint32_t key_text_active_hover = GREY(0x00);
 
 xcb_window_t window;
 xcb_window_t menu;
+xcb_dbe_back_buffer_t window_buffer;
+int window_double_buffered;
 int window_mapped;
+int window_resize_pending;
 struct text_metrics reload_metrics;
 struct text_metrics exit_metrics;
 uint16_t window_width;
@@ -62,6 +65,23 @@ init_ui_elements(void)
 
 
 void
+present_window(void)
+{
+	if (window_resize_pending)
+		return;
+
+	if (window_double_buffered) {
+		xcb_dbe_swap_info_t action = {0};
+		action.window = window;
+		action.swap_action = XCB_DBE_SWAP_ACTION_COPIED;
+		xcb_dbe_swap_buffers(connection, 1u, &action);
+	} else {
+		xcb_copy_area(connection, window_buffer, window, fill_gc, 0, 0, 0, 0, window_width, window_height);
+	}
+}
+
+
+void
 draw_window(void)
 {
 	struct key *keys = &conf.keys[arrangement->keys_off];
@@ -70,9 +90,10 @@ draw_window(void)
 	size_t i;
 
 	xcb_change_gc(connection, fill_gc, XCB_GC_FOREGROUND, values);
-	xcb_poly_fill_rectangle(connection, window, fill_gc, 1u, &background);
+	xcb_poly_fill_rectangle(connection, window_buffer, fill_gc, 1u, &background);
 	for (i = 0; i < arrangement->nkeys; i++)
 		draw_key(&keys[i]);
+	present_window();
 }
 
 
@@ -85,5 +106,6 @@ window_leave(void)
 		previous = kbd_hover;
 		kbd_hover = NONE;
 		draw_key(&keys[previous]);
+		present_window();
 	}
 }

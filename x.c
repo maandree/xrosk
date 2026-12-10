@@ -151,18 +151,54 @@ set_minimum_dimension(void)
 }
 
 
+static void
+create_window_buffer(void)
+{
+	xcb_generic_error_t *error;
+	xcb_void_cookie_t cookie;
+
+	window_buffer = xcb_generate_id(connection);
+	if (window_double_buffered) {
+		cookie = xcb_dbe_allocate_back_buffer_checked(connection, window, window_buffer, XCB_DBE_SWAP_ACTION_COPIED);
+		error = xcb_request_check(connection, cookie);
+		if (!error)
+			return;
+		free(error);
+		window_double_buffered = 0;
+	}
+	xcb_create_pixmap(connection, screen->root_depth, window_buffer, window, window_width, window_height);
+}
+
+
+static void
+recreate_window_buffer(void)
+{
+	if (!window_double_buffered) {
+		xcb_free_pixmap(connection, window_buffer);
+		create_window_buffer();
+	}
+}
+
+
 void
 resize_window_for_arrangement(void)
 {
+	uint16_t previous_width = window_width;
+	uint16_t previous_height = window_height;
 	uint32_t dimensions[2];
+
 	scale_rectangles(1.0, 0.0, 0.0);
 	calculate_window_geometry();
 	dimensions[0] = (uint32_t)window_width;
 	dimensions[1] = (uint32_t)window_height;
 	xcb_configure_window(connection, window, XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT, dimensions);
 	set_minimum_dimension();
-	arrange_keys();
-	draw_window();
+	if (window_width == previous_width && window_height == previous_height) {
+		arrange_keys();
+		draw_window();
+	} else {
+		window_resize_pending = 1;
+	}
 }
 
 
@@ -246,6 +282,7 @@ create_main_window(void)
 {
 	uint32_t window_values[] = {
 		window_background,
+		XCB_GRAVITY_CENTER,
 		XCB_EVENT_MASK_EXPOSURE |
 		XCB_EVENT_MASK_BUTTON_PRESS |
 		XCB_EVENT_MASK_BUTTON_RELEASE |
@@ -264,6 +301,7 @@ create_main_window(void)
 	                  screen->root, initial_x, initial_y, window_width, window_height, 0u,
 	                  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
 	                  XCB_CW_BACK_PIXEL |
+	                  XCB_CW_BIT_GRAVITY |
 	                  XCB_CW_EVENT_MASK,
 	                  window_values);
 
@@ -297,7 +335,7 @@ static void
 create_menu_window(void)
 {
 	uint32_t menu_values[] = {
-		menuitem_background, 1u, 1u,
+		menuitem_inactive, 1u, 1u,
 		XCB_EVENT_MASK_EXPOSURE |
 		XCB_EVENT_MASK_BUTTON_PRESS |
 		XCB_EVENT_MASK_POINTER_MOTION |
@@ -319,6 +357,8 @@ create_menu_window(void)
 void
 create_windows(void)
 {
+	const xcb_query_extension_reply_t *dbe;
+
 	init_ui_elements();
 
 	scale_rectangles(1.0, 0.0, 0.0);
@@ -334,6 +374,9 @@ create_windows(void)
 	xcb_create_gc(connection, fill_gc, window, XCB_GC_FOREGROUND, &window_background);
 	xcb_create_gc(connection, text_gc, window, XCB_GC_FOREGROUND | XCB_GC_FONT,
 	              &(uint32_t[]){key_text_inactive, font});
+	dbe = xcb_get_extension_data(connection, &xcb_dbe_id);
+	window_double_buffered = dbe && dbe->present;
+	create_window_buffer();
 
 	xcb_map_window(connection, window);
 	request_initial_window_state();
@@ -374,7 +417,7 @@ void
 event_expose(xcb_generic_event_t *event)
 {
 	xcb_expose_event_t *e = (void *)(unsigned char *)event;
-	if (e->window == window)
+	if (e->window == window && !window_resize_pending)
 		draw_window();
 	else if (e->window == menu)
 		draw_menu();
@@ -388,6 +431,8 @@ event_configure_notify(xcb_generic_event_t *event)
 	if (e->window == window) {
 		window_width = e->width;
 		window_height = e->height;
+		window_resize_pending = 0;
+		recreate_window_buffer();
 		arrange_keys();
 		draw_window();
 	}

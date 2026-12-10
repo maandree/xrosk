@@ -6,58 +6,68 @@ arrangement "Universal";
 include "arrangements/universal";
 
 arrangement "Universal, ortholinear";
+alias "universal-o";
 include "arrangements/universal-o";
 
 arrangement "Common";
 include "arrangements/common";
 
 arrangement "Common, ortholinear";
+alias "common-o";
 include "arrangements/common-o";
 
 arrangement "ISO105";
 include "arrangements/iso105";
 
 arrangement "ISO105, ortholinear";
+alias "iso105-o";
 include "arrangements/iso105-o";
 
 arrangement "ANSI105";
 include "arrangements/iso105";
 
 arrangement "ANSI105, ortholinear";
+alias "ansi105-o";
 include "arrangements/iso105-o";
 
 arrangement "ISO104";
 include "arrangements/iso104";
 
 arrangement "ISO104, ortholinear";
+alias "iso104-o";
 include "arrangements/iso104-o";
 
 arrangement "ANSI104";
 include "arrangements/iso104";
 
 arrangement "ANSI104, ortholinear";
+alias "ansi104-o";
 include "arrangements/iso104-o";
 
 arrangement "X104";
 include "arrangements/x104";
 
 arrangement "X104, ortholinear";
+alias "x104-o";
 include "arrangements/x104-o";
 
 arrangement "ABNT107";
 include "arrangements/abnt107";
 
 arrangement "ABNT107, ortholinear";
+alias "abnt107-o";
 include "arrangements/abnt107-o";
 
 arrangement "KS106";
 include "arrangements/ks106";
 
 arrangement "KS106, ortholinear";
+alias "ks106-o";
 include "arrangements/ks106-o";
 
 arrangement "JIS109";
 include "arrangements/jis109";
 
 arrangement "JIS109, ortholinear";
+alias "jis109-o";
 include "arrangements/jis109-o";

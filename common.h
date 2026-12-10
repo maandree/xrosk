@@ -1,6 +1,8 @@
 /* See LICENSE file for copyright and license details. */
 #include <libsimple.h>
 #include <libsimple-arg.h>
+#include <libutf8.h>
+#include <xcb/dbe.h>
 #include <xcb/randr.h>
 #include <xcb/xcb.h>
 
@@ -18,6 +20,7 @@
 
 #define MAXELEMS(PTR) (SIZE_MAX / sizeof(*(PTR)))
 #define STR(S) S, STRLEN(S)
+#define GREY(INTENSITY) ((uint32_t)(UINT32_C(INTENSITY) * UINT32_C(0x010101)))
 
 #define NONE SIZE_MAX
 #define MIN_KEYCODE 1u
@@ -82,10 +85,17 @@ struct arrangement {
 	size_t keys_off, nkeys;
 };
 
+struct grid_neighbours {
+	uint8_t nw : 1, n : 1, ne : 1;
+	uint8_t  w : 1,         e : 1;
+	uint8_t sw : 1, s : 1, se : 1;
+};
+
 struct configurations {
 	struct xcb_rectangle_t *rectangles;
 	struct xcb_rectangle_t *displayed_rectangles;
 	struct xcb_rectangle_t *scaled_rectangles;
+	struct grid_neighbours *rectangle_neighbours;
 	size_t nrectangles;
 	uint16_t *keycodes;
 	size_t nkeycodes;
@@ -101,7 +111,7 @@ struct configurations {
 extern const char *selected_config_file;
 extern char *home_config_file;
 extern struct configurations conf;
-int reload_configurations(void);
+int reload_configurations(const char *initial_arrangement);
 
 
 /* geometry.c */
@@ -110,6 +120,7 @@ PURE int in_monitor(const struct xcb_randr_monitor_info_t *rect, int16_t x, int1
 void scale_rectangles(double scale, int16_t x_offset, int16_t y_offset);
 void keyboard_rectangle(struct xcb_rectangle_t *rectangle_out);
 void arrange_keys(void);
+size_t get_subrectangles(struct xcb_rectangle_t *rectangles, struct grid_neighbours *neighbours_out, uint8_t count);
 
 
 /* keyboard.c */
@@ -117,7 +128,9 @@ extern struct arrangement *arrangement;
 extern size_t kbd_hover;
 PURE struct key *key_at(int16_t x, int16_t y);
 PURE int key_contains(const struct key *key, int16_t x, int16_t y);
-PURE int key_order_compare(const struct key *a, const struct key *b, const struct configurations *c);
+PURE int key_order_compare(const struct key *a, const struct configurations *a_config,
+                           const struct key *b, const struct configurations *b_config);
+void transfer_key_states(struct configurations *new_config, size_t arrangement_index);
 void draw_key(struct key *key);
 void update_keyboard_hover(int redraw);
 void keyboard_press(int16_t x, int16_t y);
@@ -126,10 +139,14 @@ void keyboard_release(int primary);
 
 /* menu.c */
 extern uint32_t menu_border;
-extern uint32_t menuitem_background;
-extern uint32_t menuitem_background_hover;
-extern uint32_t menuitem_foreground;
-extern uint32_t menuitem_foreground_hover;
+extern uint32_t menuitem_inactive;
+extern uint32_t menuitem_inactive_hover;
+extern uint32_t menuitem_active;
+extern uint32_t menuitem_active_hover;
+extern uint32_t menuitem_text_inactive;
+extern uint32_t menuitem_text_inactive_hover;
+extern uint32_t menuitem_text_active;
+extern uint32_t menuitem_text_active_hover;
 extern uint16_t menu_width;
 extern uint16_t menu_height;
 extern uint16_t menuitem_height;
@@ -148,11 +165,13 @@ void menu_click(int16_t x, int16_t y);
 
 /* output.c */
 void emit_key_transition(const struct key *key);
+void release_everything(void);
 
 
 /* text.c */
 extern xcb_font_t font;
 void load_font(void);
+const char *parse_string_escape(const char *s, char *buffer_out, size_t *len_out);
 void transcode_text(xcb_char2b_t **out, size_t *sizep, size_t *len_out, const char *text);
 void measure_text(struct text_metrics *mtx_out, const char *text);
 void draw_text(xcb_drawable_t drawable, int16_t x, int16_t y, uint16_t width, uint16_t height, const char *text,
@@ -165,13 +184,16 @@ extern uint32_t key_inactive;
 extern uint32_t key_inactive_hover;
 extern uint32_t key_active;
 extern uint32_t key_active_hover;
-extern uint32_t key_text_active;
-extern uint32_t key_text_active_hover;
 extern uint32_t key_text_inactive;
 extern uint32_t key_text_inactive_hover;
+extern uint32_t key_text_active;
+extern uint32_t key_text_active_hover;
 extern xcb_window_t window;
 extern xcb_window_t menu;
+extern xcb_dbe_back_buffer_t window_buffer;
+extern int window_double_buffered;
 extern int window_mapped;
+extern int window_resize_pending;
 extern struct text_metrics reload_metrics;
 extern struct text_metrics exit_metrics;
 extern uint16_t window_width;
@@ -181,6 +203,7 @@ void window_margins(uint16_t *width, uint16_t *height);
 void calculate_window_geometry(void);
 void init_ui_elements(void);
 void draw_window(void);
+void present_window(void);
 void window_leave(void);
 
 

@@ -41,9 +41,8 @@ get_home_config_file(void)
 int
 main(int argc, char *argv[])
 {
-	const char *initial_arrangement;
+	const char *initial_arrangement = NULL;
 	xcb_generic_event_t *event;
-	size_t i;
 
 	ARGBEGIN {
 	case 'c':
@@ -81,16 +80,8 @@ main(int argc, char *argv[])
 	connect_to_display();
 	load_font();
 
-	if (!reload_configurations())
+	if (!reload_configurations(initial_arrangement))
 		eprintf("could not load configurations");
-	if (initial_arrangement) {
-		for (i = 0u; i < conf.narrangements; i++)
-			if (!strcasecmp(initial_arrangement, &conf.text[conf.arrangements[i].name_off]))
-				goto found_arrangement;
-		eprintf("could not find arrangement '%s'", initial_arrangement);
-	found_arrangement:
-		arrangement = &conf.arrangements[i];
-	}
 
 	create_windows();
 	draw_window();
@@ -130,7 +121,7 @@ main(int argc, char *argv[])
 		xcb_flush(connection);
 	}
 
-	/* TODO release active keys */
+	release_everything();
 
 	if (running)
 		eprintf("lost connection to the X server");
