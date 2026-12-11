@@ -1,20 +1,18 @@
-Add configuration options for colours.
+CRITICAL: holding down super (or other key, depending on the window manager)
+          can put the system in a state where the window can only be moved
+          or resized and the modifier cannot be removed
 
-Implement emulation.
+Document configuration file format.
 
-Add LEDs.
+Add option to put window a panel rather than as a window.
 
-Add README.
+Add option -F, which is like -f but takes which monitor to fullscreen on.
 
-Add man page.
+Add option -I to make the window have keyboard focus.
 
 Resolve issues marked "XXX".
 
-Maybe add arrangement groups (nested menu).
-
-Allow use of different colours for different button types.
-
-Support for input via gamepad.
+Maybe add arrangement groups (nested menus).
 
 There are currently two ways to press a key: normally click and
 sticky press; sticky should have two subtypes: as it is now

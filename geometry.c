@@ -116,12 +116,11 @@ trim_rectangle(struct xcb_rectangle_t *rectangle_out, const struct xcb_rectangle
 void
 arrange_keys(void)
 {
-	struct key *key, *keys = &conf.keys[arrangement->keys_off];
 	struct xcb_rectangle_t rectangle;
 	double scale, scale_x, scale_y;
 	uint16_t width, height;
 	int16_t x, y;
-	size_t i, j;
+	size_t i;
 
 	window_margins(&width, &height);
 	width  = window_width  < width  ? 0 : window_width  - width;
@@ -139,12 +138,8 @@ arrange_keys(void)
 
 	scale_rectangles(scale, x, y);
 
-	for (i = 0u; i < arrangement->nkeys; i++) {
-		key = &keys[i];
-		for (j = key->rectangles_off; j < key->rectangles_off + key->nrectangles; j++)
-			trim_rectangle(&conf.displayed_rectangles[j], &conf.scaled_rectangles[j],
-			               &conf.rectangle_neighbours[j]);
-	}
+	for (i = arrangement->rectangles_off; i < arrangement->rectangles_off + arrangement->nrectangles; i++)
+		trim_rectangle(&conf.displayed_rectangles[i], &conf.scaled_rectangles[i], &conf.rectangle_neighbours[i]);
 
 	update_keyboard_hover(0);
 }

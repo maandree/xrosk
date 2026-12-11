@@ -1,0 +1,58 @@
+NAME
+	xrosk - Keyboard emulator from X
+
+SYNOPSIS
+	xrosk [-c config-file] [-k arrangement] [-fKmsTt]
+
+DESCRIPTION
+	xrosk, or "X raw on-screen keyboard", is a keyboard emulator
+	that runs in X but creates a virtual input device from
+	userspace which is independent of the display: actions on
+	it will be visible to every process as long as no other
+	process is preventing them from reading the device.
+
+	xrosk is not a traditional virtual keyboard for touch-screen
+	device, but a virtual keyboard that acts as a physical
+	keyboard: it sends raw keycodes, not text that depend on
+	keyboard configurations. It is a intended as a tool for
+	testing and developing software.
+
+	The process needs write-access to /dev/uinput.
+
+OPTIONS
+	xrosk supports the following options:
+
+	-c config-file
+		Select configuration file to load.
+
+		The default is ~/.config/xrosk/config (where ~
+		is $HOME if set and non-empty), or if not available,
+		/usr/share/xrosk/config.
+
+	-f
+		Use fullscreen mode.
+
+	-K
+		Do not display keycodes.
+
+	-k arrangement
+		Select arrangement that should be preselected
+		when the utility starts.
+
+	-m
+		Start with window maximised in both dimensions.
+
+	-s
+		Start with window in sticky mode.
+
+	-T
+		Do not display custom key texts.
+
+	-t
+		Start with window in always-on-top mode.
+
+OPERANDS
+	None.
+
+SEE ALSO
+	None.

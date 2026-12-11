@@ -1,4 +1,5 @@
 /* See LICENSE file for copyright and license details. */
+#include <linux/uinput.h>
 #include <libsimple.h>
 #include <libsimple-arg.h>
 #include <libutf8.h>
@@ -48,6 +49,7 @@ enum key_mode {
 	STICKY,
 	IMMEDIATE_RELEASE,
 	ON_RELEASE,
+	N_KEY_MODES
 };
 
 struct keyboard_geometry {
@@ -77,12 +79,20 @@ struct key {
 	uint8_t active : 1;
 };
 
+struct led {
+	uint8_t code;
+	size_t text_off;
+	struct text_metrics metrics;
+	size_t rectangles_off, nrectangles;
+};
+
 struct arrangement {
 	size_t name_off;
 	struct keyboard_geometry geometry;
 	size_t rectangles_off, nrectangles;
 	size_t keycodes_off, nkeycodes;
 	size_t keys_off, nkeys;
+	size_t leds_off, nleds;
 };
 
 struct grid_neighbours {
@@ -101,9 +111,33 @@ struct configurations {
 	size_t nkeycodes;
 	struct key *keys;
 	size_t nkeys;
+	struct led *leds;
+	size_t nleds;
 	struct arrangement *arrangements;
 	size_t narrangements;
 	char *text;
+	uint32_t menu_border;
+	uint32_t menuitem_inactive;
+	uint32_t menuitem_inactive_hover;
+	uint32_t menuitem_active;
+	uint32_t menuitem_active_hover;
+	uint32_t menuitem_text_inactive;
+	uint32_t menuitem_text_inactive_hover;
+	uint32_t menuitem_text_active;
+	uint32_t menuitem_text_active_hover;
+	uint32_t window_background;
+	uint32_t key_inactive[N_KEY_MODES];
+	uint32_t key_inactive_hover[N_KEY_MODES];
+	uint32_t key_active[N_KEY_MODES];
+	uint32_t key_active_hover[N_KEY_MODES];
+	uint32_t key_text_inactive[N_KEY_MODES];
+	uint32_t key_text_inactive_hover[N_KEY_MODES];
+	uint32_t key_text_active[N_KEY_MODES];
+	uint32_t key_text_active_hover[N_KEY_MODES];
+	uint32_t led_inactive;
+	uint32_t led_active;
+	uint32_t led_text_inactive;
+	uint32_t led_text_active;
 };
 
 
@@ -132,21 +166,13 @@ PURE int key_order_compare(const struct key *a, const struct configurations *a_c
                            const struct key *b, const struct configurations *b_config);
 void transfer_key_states(struct configurations *new_config, size_t arrangement_index);
 void draw_key(struct key *key);
+void draw_led(struct led *led);
 void update_keyboard_hover(int redraw);
 void keyboard_press(int16_t x, int16_t y);
 void keyboard_release(int primary);
 
 
 /* menu.c */
-extern uint32_t menu_border;
-extern uint32_t menuitem_inactive;
-extern uint32_t menuitem_inactive_hover;
-extern uint32_t menuitem_active;
-extern uint32_t menuitem_active_hover;
-extern uint32_t menuitem_text_inactive;
-extern uint32_t menuitem_text_inactive_hover;
-extern uint32_t menuitem_text_active;
-extern uint32_t menuitem_text_active_hover;
 extern uint16_t menu_width;
 extern uint16_t menu_height;
 extern uint16_t menuitem_height;
@@ -164,6 +190,11 @@ void menu_click(int16_t x, int16_t y);
 
 
 /* output.c */
+extern int uinput_fd;
+void tear_down_keyboard(void);
+void set_up_keyboard(void);
+PURE int is_led_active(uint8_t code);
+void update_keyboard_leds(void);
 void emit_key_transition(const struct key *key);
 void release_everything(void);
 
@@ -179,15 +210,6 @@ void draw_text(xcb_drawable_t drawable, int16_t x, int16_t y, uint16_t width, ui
 
 
 /* window.c */
-extern uint32_t window_background;
-extern uint32_t key_inactive;
-extern uint32_t key_inactive_hover;
-extern uint32_t key_active;
-extern uint32_t key_active_hover;
-extern uint32_t key_text_inactive;
-extern uint32_t key_text_inactive_hover;
-extern uint32_t key_text_active;
-extern uint32_t key_text_active_hover;
 extern xcb_window_t window;
 extern xcb_window_t menu;
 extern xcb_dbe_back_buffer_t window_buffer;

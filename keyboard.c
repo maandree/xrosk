@@ -1,6 +1,9 @@
 /* See LICENSE file for copyright and license details. */
 #include "common.h"
 
+#define ONE_SECOND_NSEC 1000000000L
+#define MIN_TIMEGAP_NSEC (ONE_SECOND_NSEC / 20L)
+
 
 struct arrangement *arrangement;
 size_t kbd_hover = NONE;
@@ -94,21 +97,38 @@ transfer_key_states(struct configurations *new_config, size_t arrangement_index)
 void
 draw_key(struct key *key)
 {
+	static struct timespec last_activate_time;
+
+	struct timespec timegap;
 	int hovered = (size_t)(key - &conf.keys[arrangement->keys_off]) == kbd_hover;
-	uint32_t key_color, text_color;
+	uint32_t key_colour, text_colour;
 	int16_t x, y;
 	uint16_t w, h;
 	size_t i;
 
 	if (key->active) {
-		key_color = hovered ? key_active_hover : key_active;
-		text_color = hovered ? key_text_active_hover : key_text_active;
+		key_colour = (hovered ? conf.key_active_hover : conf.key_active)[key->mode];
+		text_colour = (hovered ? conf.key_text_active_hover : conf.key_text_active)[key->mode];
+		clock_gettime(CLOCK_MONOTONIC, &last_activate_time);
 	} else {
-		key_color = hovered ? key_inactive_hover : key_inactive;
-		text_color = hovered ? key_text_inactive_hover : key_text_inactive;
+		key_colour = (hovered ? conf.key_inactive_hover : conf.key_inactive)[key->mode];
+		text_colour = (hovered ? conf.key_text_inactive_hover : conf.key_text_inactive)[key->mode];
+		if (!clock_gettime(CLOCK_MONOTONIC, &timegap)) {
+			timegap.tv_sec -= last_activate_time.tv_sec;
+			timegap.tv_nsec -= last_activate_time.tv_nsec;
+			last_activate_time.tv_sec = 0;
+			if (timegap.tv_nsec < 0) {
+				timegap.tv_sec -= 1;
+				timegap.tv_nsec += ONE_SECOND_NSEC;
+			}
+			if (timegap.tv_sec == 0 && timegap.tv_nsec < MIN_TIMEGAP_NSEC) {
+				timegap.tv_nsec = MIN_TIMEGAP_NSEC - timegap.tv_nsec;
+				clock_nanosleep(CLOCK_MONOTONIC, 0, &timegap, NULL);
+			}
+		}
 	}
 
-	xcb_change_gc(connection, fill_gc, XCB_GC_FOREGROUND, &key_color);
+	xcb_change_gc(connection, fill_gc, XCB_GC_FOREGROUND, &key_colour);
 	xcb_poly_fill_rectangle(connection, window_buffer, fill_gc, (uint32_t)key->nrectangles,
 	                        &conf.displayed_rectangles[key->rectangles_off]);
 
@@ -127,7 +147,36 @@ draw_key(struct key *key)
 	w = (uint16_t)(w - arrangement->geometry.kill_left - arrangement->geometry.kill_right);
 	h = (uint16_t)(h - arrangement->geometry.kill_top - arrangement->geometry.kill_bottom);
 
-	draw_text(window_buffer, x, y, w, h, &conf.text[key->text_off], &key->metrics, text_color, key_color, 1, 0);
+	draw_text(window_buffer, x, y, w, h, &conf.text[key->text_off], &key->metrics, text_colour, key_colour, 1, 0);
+}
+
+
+void
+draw_led(struct led *led)
+{
+	uint32_t led_colour = is_led_active(led->code) ? conf.led_active : conf.led_inactive;
+	uint32_t text_colour = is_led_active(led->code) ? conf.led_text_active : conf.led_text_inactive;
+	int16_t x, y;
+	uint16_t w, h;
+	size_t i;
+
+	xcb_change_gc(connection, fill_gc, XCB_GC_FOREGROUND, &led_colour);
+	xcb_poly_fill_rectangle(connection, window_buffer, fill_gc, (uint32_t)led->nrectangles,
+	                        &conf.displayed_rectangles[led->rectangles_off]);
+
+	i = led->rectangles_off;
+	if (led->nrectangles > 1u)
+		i += led->nrectangles;
+	x = conf.scaled_rectangles[i].x;
+	y = conf.scaled_rectangles[i].y;
+	w = conf.scaled_rectangles[i].width;
+	h = conf.scaled_rectangles[i].height;
+	x = (int16_t)(x + (int16_t)arrangement->geometry.kill_left);
+	y = (int16_t)(y + (int16_t)arrangement->geometry.kill_top);
+	w = (uint16_t)(w - arrangement->geometry.kill_left - arrangement->geometry.kill_right);
+	h = (uint16_t)(h - arrangement->geometry.kill_top - arrangement->geometry.kill_bottom);
+
+	draw_text(window_buffer, x, y, w, h, &conf.text[led->text_off], &led->metrics, text_colour, led_colour, 1, 0);
 }
 
 

@@ -70,6 +70,7 @@ struct configurations_state {
 	size_t keycodes_size;
 	size_t rectangles_size;
 	size_t keys_size;
+	size_t leds_size;
 	size_t ellipsis;
 	size_t text_len;
 	size_t text_size;
@@ -218,6 +219,80 @@ consume_semicolon(const char **inputp)
 {
 	skip_whitespace(inputp);
 	return consume_symbol(inputp, ';');
+}
+
+
+static int
+parse_colour(const char **inputp, uint32_t *colour_out, int could_have_been_semicolon)
+{
+	unsigned digits;
+	uint32_t digit;
+
+	*colour_out = 0u;
+	for (digits = 0u; digits < 7u; digits++) {
+		if ('0' <= (*inputp)[digits] && (*inputp)[digits] <= '9')
+			digit = (unsigned)((*inputp)[digits] - '0');
+		else if ('a' <= (*inputp)[digits] && (*inputp)[digits] <= 'f')
+			digit = (unsigned)((*inputp)[digits] - 'a') + 10u;
+		else if ('A' <= (*inputp)[digits] && (*inputp)[digits] <= 'F')
+			digit = (unsigned)((*inputp)[digits] - 'A') + 10u;
+		else
+			break;
+		*colour_out = (*colour_out << 4) | digit;
+	}
+
+	switch (digits) {
+	case 1:
+		*colour_out *= UINT32_C(0x111111);
+		break;
+	case 2:
+		*colour_out *= UINT32_C(0x010101);
+		break;
+	case 3:
+		*colour_out = ((*colour_out & UINT32_C(0x00000F)) << 0)
+		            | ((*colour_out & UINT32_C(0x0000F0)) << 4)
+		            | ((*colour_out & UINT32_C(0x000F00)) << 8);
+		*colour_out *= UINT32_C(0x000011);
+		break;
+	case 6:
+		break;
+	default:
+		log_errorf(*inputp, "expected %s1, 2, 3, or 6 hexadecimal digits",
+		           could_have_been_semicolon ? "';' or " : "");
+		return 0;
+	}
+
+	*inputp = &(*inputp)[digits];
+	return 1;
+}
+
+
+static int
+parse_colours(const char **inputp, uint32_t *colour1a_out, uint32_t *colour1b_out, uint32_t *colour2a_out, uint32_t *colour2b_out)
+{
+	if (!parse_colour(inputp, colour1a_out, 0))
+		return 0;
+	skip_whitespace(inputp);
+
+	if (!parse_colour(inputp, colour2a_out, 0))
+		return 0;
+	skip_whitespace(inputp);
+
+	if (**inputp == ';') {
+		*colour1b_out = *colour1a_out;
+		*colour2b_out = *colour2a_out;
+		return 1;
+	} else {
+		*colour1b_out = *colour2a_out;
+	}
+
+	if (!parse_colour(inputp, colour2a_out, 1))
+		return 0;
+	skip_whitespace(inputp);
+
+	if (!parse_colour(inputp, colour2b_out, 0))
+		return 0;
+	return 1;
 }
 
 
@@ -688,6 +763,140 @@ parse_key(const char **inputp, struct key *key_out)
 
 
 static int
+parse_led(const char **inputp, struct led *led_out)
+{
+	memset(led_out, 0, sizeof(*led_out));
+
+	if (TRY_CONSUME_KEYWORD(*inputp, "num")) {
+		led_out->code = LED_NUML;
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "cap")) {
+		led_out->code = LED_CAPSL;
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "scroll")) {
+		led_out->code = LED_SCROLLL;
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "compose")) {
+		led_out->code = LED_COMPOSE;
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "kana")) {
+		led_out->code = LED_KANA;
+	} else {
+		log_errorf(*inputp, "expected 'num', 'cap', 'scroll', 'compose', or 'kana'");
+		return 0;
+	}
+
+	if (!parse_rectangles(inputp, &led_out->rectangles_off, &led_out->nrectangles))
+		return 0;
+	skip_whitespace(inputp);
+
+	if (**inputp != '"')
+		led_out->text_off = add_text("", 0u);
+	else if (!parse_string(inputp, &led_out->text_off))
+		return 0;
+	measure_text(&led_out->metrics, &c.c.text[led_out->text_off]);
+
+	return 1;
+}
+
+
+static int
+parse_colour_directive(const char **inputp)
+{
+	const char *position = *inputp;
+	enum key_mode m, mode = NORMAL;
+	int all = 1;
+
+	if (TRY_CONSUME_KEYWORD(*inputp, "window")) {
+		if (!parse_colour(inputp, &c.c.window_background, 0))
+			return 0;
+
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "menu")) {
+		position = *inputp;
+		if (TRY_CONSUME_KEYWORD(*inputp, "border")) {
+			if (!parse_colour(inputp, &c.c.menu_border, 0))
+				return 0;
+		} else if (TRY_CONSUME_KEYWORD(*inputp, "background")) {
+			if (!parse_colours(inputp, &c.c.menuitem_inactive, &c.c.menuitem_inactive_hover,
+					   &c.c.menuitem_active, &c.c.menuitem_active_hover))
+				return 0;
+		} else if (TRY_CONSUME_KEYWORD(*inputp, "foreground")) {
+			if (!parse_colours(inputp, &c.c.menuitem_text_inactive, &c.c.menuitem_text_inactive_hover,
+					   &c.c.menuitem_text_active, &c.c.menuitem_text_active_hover))
+				return 0;
+		} else {
+			log_errorf(position, "%s", "unrecognised subject colour");
+			return 0;
+		}
+
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "key")) {
+	key:
+		position = *inputp;
+		if (TRY_CONSUME_KEYWORD(*inputp, "background")) {
+			if (!parse_colours(inputp, &c.c.key_inactive[mode], &c.c.key_inactive_hover[mode],
+					   &c.c.key_active[mode], &c.c.key_active_hover[mode]))
+				return 0;
+			if (all) {
+				for (m = (enum key_mode)0; m < N_KEY_MODES; m++) {
+					c.c.key_inactive[m] = c.c.key_inactive[mode];
+					c.c.key_inactive_hover[m] = c.c.key_inactive_hover[mode];
+					c.c.key_active[m] = c.c.key_active[mode];
+					c.c.key_active_hover[m] = c.c.key_active_hover[mode];
+				}
+			}
+		} else if (TRY_CONSUME_KEYWORD(*inputp, "foreground")) {
+			if (!parse_colours(inputp, &c.c.key_text_inactive[mode], &c.c.key_text_inactive_hover[mode],
+					   &c.c.key_text_active[mode], &c.c.key_text_active_hover[mode]))
+				return 0;
+			if (all) {
+				for (m = (enum key_mode)0; m < N_KEY_MODES; m++) {
+					c.c.key_text_inactive[m] = c.c.key_text_inactive[mode];
+					c.c.key_text_inactive_hover[m] = c.c.key_text_inactive_hover[mode];
+					c.c.key_text_active[m] = c.c.key_text_active[mode];
+					c.c.key_text_active_hover[m] = c.c.key_text_active_hover[mode];
+				}
+			}
+		} else {
+			log_errorf(position, "%s", "unrecognised subject colour");
+			return 0;
+		}
+
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "led")) {
+		position = *inputp;
+		if (TRY_CONSUME_KEYWORD(*inputp, "background")) {
+			if (!parse_colour(inputp, &c.c.led_inactive, 0) ||
+			    !consume_whitespace(inputp) ||
+			    !parse_colour(inputp, &c.c.led_active, 0))
+				return 0;
+		} else if (TRY_CONSUME_KEYWORD(*inputp, "foreground")) {
+			if (!parse_colour(inputp, &c.c.led_text_inactive, 0) ||
+			    !consume_whitespace(inputp) ||
+			    !parse_colour(inputp, &c.c.led_text_active, 0))
+				return 0;
+		} else {
+			log_errorf(position, "%s", "unrecognised subject colour");
+			return 0;
+		}
+
+		if (!parse_colour(inputp, &c.c.led_inactive, 0) ||
+		    !consume_whitespace(inputp) ||
+		    !parse_colour(inputp, &c.c.led_active, 0))
+			return 0;
+
+	} else if (parse_key_mode(inputp, &mode)) {
+		if (!TRY_CONSUME_KEYWORD(*inputp, "key")) {
+			log_errorf(position, "%s", "expected 'key'");
+			return 0;
+		}
+		all = 0;
+		goto key;
+
+	} else {
+		log_errorf(position, "%s", "unrecognised configuration subject");
+		return 0;
+	}
+
+	return 1;
+}
+
+
+static int
 keycmp(const void *a, const void *b)
 {
 	return key_order_compare(a, &c.c, b, &c.c);
@@ -701,6 +910,7 @@ finalise_arrangement(const char *position)
 	a->nrectangles = c.c.nrectangles - a->rectangles_off;
 	a->nkeycodes = c.c.nkeycodes - a->keycodes_off;
 	a->nkeys = c.c.nkeys - a->keys_off;
+	a->nleds = c.c.nleds - a->leds_off;
 	a->geometry = c.options.geometry;
 	if (!a->nkeys)
 		log_errorf(position, "reached end of arrangement, but it did not contain any keys");
@@ -736,11 +946,20 @@ parse_directive(const char **inputp)
 		c.c.arrangements[c.c.narrangements].rectangles_off = c.c.nrectangles;
 		c.c.arrangements[c.c.narrangements].keycodes_off = c.c.nkeycodes;
 		c.c.arrangements[c.c.narrangements].keys_off = c.c.nkeys;
+		c.c.arrangements[c.c.narrangements].leds_off = c.c.nleds;
 		memset(&c.options, 0, sizeof(c.options));
 		c.options.geometry = c.default_geometry;
 		if (!parse_string(inputp, &c.c.arrangements[c.c.narrangements].name_off))
 			return 0;
 		c.c.narrangements += 1u;
+
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "led")) {
+		CHECK_IN_ARRANGEMENT("led");
+		if (c.c.nleds == c.leds_size)
+			EREALLOCARRAY(c.c.leds, c.leds_size += 3u);
+		if (!parse_led(inputp, &c.c.leds[c.c.nleds]))
+			return 0;
+		c.c.nleds += 1u;
 
 	} else if (TRY_CONSUME_KEYWORD(*inputp, "set")) {
 		CHECK_IN_ARRANGEMENT("set");
@@ -818,8 +1037,12 @@ parse_directive(const char **inputp)
 		if (!parse_string(inputp, &c.pending_include))
 			return 0;
 
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "colour")) {
+		if (!parse_colour_directive(inputp))
+			return 0;
+
 	} else {
-		log_errorf(position, "%s", "unknown configuration option");
+		log_errorf(position, "%s", "unrecognised configuration option");
 		return 0;
 	}
 
@@ -1005,6 +1228,7 @@ reload_configurations(const char *initial_arrangement)
 	c.c.rectangles = NULL;
 	c.c.rectangle_neighbours = NULL;
 	c.c.keys = NULL;
+	c.c.leds = NULL;
 	c.c.text = NULL;
 	c.included_files = NULL;
 	c.ellipsis = NONE;
@@ -1014,6 +1238,30 @@ reload_configurations(const char *initial_arrangement)
 	c.pending_include = NONE;
 	c.alias_arrangement = NONE;
 	c.initial_arrangement = initial_arrangement;
+	c.c.menu_border = GREY(0x60);
+	c.c.menuitem_inactive = GREY(0x20);
+	c.c.menuitem_inactive_hover = GREY(0x60);
+	c.c.menuitem_active = GREY(0x50);
+	c.c.menuitem_active_hover = GREY(0x80);
+	c.c.menuitem_text_inactive = GREY(0xFF);
+	c.c.menuitem_text_inactive_hover = GREY(0xFF);
+	c.c.menuitem_text_active = GREY(0xFF);
+	c.c.menuitem_text_active_hover = GREY(0xFF);
+	c.c.window_background = GREY(0x00);
+	c.c.led_inactive = UINT32_C(0x204020);
+	c.c.led_active = UINT32_C(0x00C000);
+	c.c.led_text_inactive = GREY(0x00);
+	c.c.led_text_active = GREY(0x00);
+	for (i = 0u; i < N_KEY_MODES; i++) {
+		c.c.key_inactive[i] = GREY(0x40);
+		c.c.key_inactive_hover[i] = GREY(0x60);
+		c.c.key_active[i] = GREY(0xC0);
+		c.c.key_active_hover[i] = GREY(0xFF);
+		c.c.key_text_inactive[i] = GREY(0xFF);
+		c.c.key_text_inactive_hover[i] = GREY(0xFF);
+		c.c.key_text_active[i] = GREY(0x00);
+		c.c.key_text_active_hover[i] = GREY(0x00);
+	}
 
 	add_included_file(fd);
 	ret = read_configurations(fd);
@@ -1037,6 +1285,7 @@ reload_configurations(const char *initial_arrangement)
 		free(c.c.rectangle_neighbours);
 		free(c.c.keycodes);
 		free(c.c.keys);
+		free(c.c.leds);
 		free(c.c.arrangements);
 		free(c.c.text);
 		return 0;
@@ -1068,6 +1317,7 @@ reload_configurations(const char *initial_arrangement)
 	free(conf.rectangle_neighbours);
 	free(conf.keycodes);
 	free(conf.keys);
+	free(conf.leds);
 	free(conf.arrangements);
 	free(conf.text);
 	conf = c.c;

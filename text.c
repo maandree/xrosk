@@ -7,12 +7,26 @@
 
 xcb_font_t font;
 
+static int16_t font_ascent;
+static int16_t font_descent;
+
 
 void
 load_font(void)
 {
+	xcb_query_font_cookie_t cookie;
+	xcb_query_font_reply_t *reply;
+
 	font = xcb_generate_id(connection);
 	xcb_open_font(connection, font, (uint32_t)STRLEN(FONT), FONT);
+
+	cookie = xcb_query_font(connection, font);
+	reply = xcb_query_font_reply(connection, cookie, NULL);
+	if (!reply)
+		eprintf("could not load font %s", FONT); /* XXX include cause */
+	font_ascent = reply->font_ascent;
+	font_descent = reply->font_descent;
+	free(reply);
 }
 
 
@@ -207,7 +221,7 @@ draw_text(xcb_drawable_t drawable, int16_t x, int16_t y, uint16_t width, uint16_
 	if (centred)
 		text_x = (int16_t)(text_x + ((int)width - metrics->width) / 2);
 
-	baseline = (int16_t)(y + ((int)height - metrics->ascent - metrics->descent) / 2 + metrics->ascent);
+	baseline = (int16_t)(y + ((int)height - font_ascent - font_descent) / 2 + font_ascent);
 
 	xcb_change_gc(connection, text_gc, XCB_GC_FOREGROUND | XCB_GC_BACKGROUND, values);
 	transcode_text(&text16, &size, &length, text);

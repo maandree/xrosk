@@ -1,0 +1,8 @@
+set sticky  42 [any]; # left shift
+set sticky  29 [any]; # left control
+set sticky 125 [any]; # left super
+set sticky  56 [any]; # alt (left alt on some layouts)
+set sticky 100 [any]; # alt gr (right alt on some layouts)
+# set sticky 126 [any]; # right super (normally compose, hence not sticky)
+set sticky  97 [any]; # right control
+set sticky  54 [any]; # right shift

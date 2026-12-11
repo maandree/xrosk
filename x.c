@@ -281,7 +281,7 @@ static void
 create_main_window(void)
 {
 	uint32_t window_values[] = {
-		window_background,
+		conf.window_background,
 		XCB_GRAVITY_CENTER,
 		XCB_EVENT_MASK_EXPOSURE |
 		XCB_EVENT_MASK_BUTTON_PRESS |
@@ -335,7 +335,7 @@ static void
 create_menu_window(void)
 {
 	uint32_t menu_values[] = {
-		menuitem_inactive, 1u, 1u,
+		conf.menuitem_inactive, 1u, 1u,
 		XCB_EVENT_MASK_EXPOSURE |
 		XCB_EVENT_MASK_BUTTON_PRESS |
 		XCB_EVENT_MASK_POINTER_MOTION |
@@ -371,9 +371,9 @@ create_windows(void)
 
 	fill_gc = xcb_generate_id(connection);
 	text_gc = xcb_generate_id(connection);
-	xcb_create_gc(connection, fill_gc, window, XCB_GC_FOREGROUND, &window_background);
+	xcb_create_gc(connection, fill_gc, window, XCB_GC_FOREGROUND, &conf.window_background);
 	xcb_create_gc(connection, text_gc, window, XCB_GC_FOREGROUND | XCB_GC_FONT,
-	              &(uint32_t[]){key_text_inactive, font});
+	              &(uint32_t[]){conf.key_text_inactive[0], font});
 	dbe = xcb_get_extension_data(connection, &xcb_dbe_id);
 	window_double_buffered = dbe && dbe->present;
 	create_window_buffer();

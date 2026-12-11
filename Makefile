@@ -39,6 +39,9 @@ ARRANGEMENTS =\
 	arrangements/common\
 	arrangements/common-o
 
+COMMON =\
+	common/sticky
+
 
 ALL_CPPFLAGS = $(CPPFLAGS) $(FUZZED_CPPFLAGS)
 ALL_CFLAGS   = $(CFLAGS)   $(FUZZED_CFLAGS)
@@ -57,21 +60,25 @@ xrosk: $(OBJ)
 install: xrosk
 	mkdir -p -- "$(DESTDIR)$(PREFIX)/bin"
 	mkdir -p -- "$(DESTDIR)$(PREFIX)/share/xrosk/arrangements/"
+	mkdir -p -- "$(DESTDIR)$(PREFIX)/share/xrosk/common/"
 	mkdir -p -- "$(DESTDIR)$(MANPREFIX)/man1/"
 	mkdir -p -- "$(DESTDIR)$(PREFIX)/share/applications/"
 	cp -- xrosk "$(DESTDIR)$(PREFIX)/bin/"
 	cp -- config "$(DESTDIR)$(PREFIX)/share/xrosk/"
 	cp -- $(ARRANGEMENTS) "$(DESTDIR)$(PREFIX)/share/xrosk/arrangements/"
+	cp -- $(COMMON) "$(DESTDIR)$(PREFIX)/share/xrosk/common/"
 	cp -- xrosk.1 "$(DESTDIR)$(MANPREFIX)/man1/"
 	cp -- xrosk.desktop "$(DESTDIR)$(PREFIX)/share/applications/"
 
 uninstall:
 	-rm -f -- "$(DESTDIR)$(PREFIX)/bin/xrosk"
 	-cd -- "$(DESTDIR)$(PREFIX)/share/xrosk" && rm -f -- "$(ARRANGEMENTS)"
+	-cd -- "$(DESTDIR)$(PREFIX)/share/xrosk" && rm -f -- "$(COMMON)"
 	-rm -f -- "$(DESTDIR)$(PREFIX)/share/xrosk/config"
 	-rm -f -- "$(DESTDIR)$(PREFIX)/share/applications/xrosk.desktop"
 	-rm -f -- "$(DESTDIR)$(MANPREFIX)/man1/xrosk.1"
 	-rmdir -- "$(DESTDIR)$(PREFIX)/share/xrosk/arrangements"
+	-rmdir -- "$(DESTDIR)$(PREFIX)/share/xrosk/common"
 	-rmdir -- "$(DESTDIR)$(PREFIX)/share/xrosk"
 
 clean:

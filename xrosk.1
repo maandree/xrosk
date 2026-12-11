@@ -1,0 +1,73 @@
+.TH XROSK 1 XROSK
+.SH NAME
+xrosk - Keyboard emulator from X
+
+.SH SYNOPSIS
+.B xrosk
+[-c
+.IR config-file ]
+[-k
+.IR arrangement ]
+[-fKmsTt]
+
+.SH DESCRIPTION
+.BR xrosk ,
+or \(dqX raw on-screen keyboard\(dq, is a keyboard emulator
+that runs in X but creates a virtual input device from
+userspace which is independent of the display: actions on
+it will be visible to every process as long as no other
+process is preventing them from reading the device.
+.PP
+.B xrosk
+is not a traditional virtual keyboard for touch-screen
+device, but a virtual keyboard that acts as a physical
+keyboard: it sends raw keycodes, not text that depend on
+keyboard configurations. It is a intended as a tool for
+testing and developing software.
+.PP
+The process needs write-access to
+.IR /dev/uinput .
+
+.SH OPTIONS
+.B xrosk
+supports the following options:
+.TP
+.BR -c \ \fIconfig-file\fP
+Select configuration file to load.
+
+The default is
+.I ~/.config/xrosk/config
+(where
+.B ~
+is
+.B $HOME
+if set and non-empty), or if not available,
+.IR /usr/share/xrosk/config .
+.TP
+.B -f
+Use fullscreen mode.
+.TP
+.B -K
+Do not display keycodes.
+.TP
+.BR -k \ \fIarrangement\fP
+Select arrangement that should be preselected
+when the utility starts.
+.TP
+.B -m
+Start with window maximised in both dimensions.
+.TP
+.B -s
+Start with window in sticky mode.
+.TP
+.B -T
+Do not display custom key texts.
+.TP
+.B -t
+Start with window in always-on-top mode.
+
+.SH OPERANDS
+None.
+
+.SH SEE ALSO
+None.
