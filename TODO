@@ -2,6 +2,10 @@ CRITICAL: holding down super (or other key, depending on the window manager)
           can put the system in a state where the window can only be moved
           or resized and the modifier cannot be removed
 
+Add support for decorative text boxes.
+
+Small letters may be drawn when the letter box exceeds the rectangle.
+
 Document configuration file format.
 
 Add option to put window a panel rather than as a window.
@@ -9,6 +13,8 @@ Add option to put window a panel rather than as a window.
 Add option -F, which is like -f but takes which monitor to fullscreen on.
 
 Add option -I to make the window have keyboard focus.
+
+Add option to replace custom texts with keycodes.
 
 Resolve issues marked "XXX".
 

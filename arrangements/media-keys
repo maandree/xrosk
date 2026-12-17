@@ -1,0 +1,75 @@
+scale 48 48;
+
+405 1x1+0+0 "Last";
+407 1x1+1+0 "Next";
+163 2x1+2+0 "Next song";
+241 2x1+4+0 "Next video";
+402 2x1+6+0 "Channel +1";
+440 2x1+8+0 "Channel +10";
+437 2x1+10+0 "Frame forward";
+
+404 1x1+0+1 "First";
+412 1x1+1+1 "Prev.";
+165 2x1+2+1 "Prev. song";
+242 2x1+4+1 "Prev. video";
+403 2x1+6+1 "Channel -1";
+441 2x1+8+1 "Channel -10";
+436 2x1+10+1 "Frame back";
+
+200 2x1+0+2 "Play CD";
+201 2x1+2+2 "Pause CD";
+166 2x1+4+2 "Stop CD";
+164 2x1+6+2 "Play/pause";
+207 1x1+8+2 "Play";
+409 1x1+9+2 "Slow";
+168 1x1+10+2 "Rewind";
+167 1x1+11+2 "Record";
+
+364 2x1+0+3 "Favorites";
+624 2x1+2+3 "Next favorite";
+630 2x1+4+3 "Slow reverse";
+629 2x1+6+3 "Fast reverse";
+626 2x1+8+3 "Pause record";
+625 2x1+10+3 "Stop record";
+
+362 2x1+0+4 "Program";
+365 1x1+2+4 "EPG";
+366 1x1+3+4 "PVR";
+367 1x1+4+4 "MHP";
+376 1x1+5+4 "PC";
+377 1x1+6+4 "TV";
+378 1x1+7+4 "Cable";
+379 1x1+8+4 "VCR";
+380 1x1+9+4 "VCR+";
+384 1x1+10+4 "Tape";
+385 1x1+11+4 "Radio";
+
+363 2x1+0+5 "Channel";
+386 1x1+2+5 "Tuner";
+387 1x1+3+5 "Player";
+388 1x1+4+5 "Text";
+389 1x1+5+5 "DVD";
+390 1x1+6+5 "AUX";
+391 1x1+7+5 "MP3";
+381 2x1+8+5 "Satellite";
+382 2x1+10+5 "Satellite 2";
+
+623 1x1+0+6 "3D";
+406 1x1+1+6 "AB";
+383 1x1+2+6 "CD";
+369 1x1+3+6 "Title";
+371 1x1+4+6 "Angle";
+373 1x1+5+6 "Mode";
+368 2x1+6+6 "Language";
+370 2x1+8+6 "Subtitle";
+374 2x1+10+6 "Keyboard";
+
+627 3x1+0+7 "Video on demand";
+619 3x1+3+7 "Media top menu";
+618 2x1+6+7 "Root menu";
+408 2x1+8+7 "Restart";
+622 2x1+10+7 "Audio desc.";
+
+375 2x1+0+8 "Aspect ratio";
+439 2x1+2+8 "Media repeat";
+410 2x1+4+8 "Shuffle";

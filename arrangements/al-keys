@@ -1,0 +1,45 @@
+scale 48;
+
+120 3x1+0+0 "Scale";
+138 3x1+3+0 "Help";
+140 3x1+6+0 "Calculator";
+144 3x1+9+0 "Files";
+
+150 3x1+0+1 "WWW";
+152 3x1+3+1 "Screenlock";
+171 3x1+6+1 "Config";
+219 3x1+9+1 "Finance";
+
+358 3x1+0+2 "Info";
+392 3x1+3+2 "Audio";
+393 3x1+6+2 "Video";
+421 3x1+9+2 "Word processor";
+
+422 3x1+0+3 "Editor";
+423 3x1+3+3 "Spreadsheet";
+424 3x1+6+3 "Graphics editor";
+425 3x1+9+3 "Presentation";
+
+426 3x1+0+4 "Database";
+427 3x1+3+4 "News";
+428 3x1+6+4 "Voicemail";
+429 3x1+9+4 "Address book";
+
+430 3x1+0+5 "Messenger";
+432 3x1+3+5 "Spellcheck";
+433 3x1+6+5 "Log off";
+442 3x1+9+5 "Images";
+
+447 3x1+0+6 "Link phone";
+576 3x1+3+6 "Button config";
+577 3x1+6+6 "Task manager";
+578 3x1+9+6 "Journal";
+
+579 3x1+0+7 "Control panel";
+580 3x1+3+7 "App. select";
+581 3x1+6+7 "Screensaver";
+583 3x1+9+7 "Assistant";
+
+596 3x1+0+8 "Action on selection";
+597 3x1+3+8 "Contextual insert";
+598 3x1+6+8 "Contextual query";

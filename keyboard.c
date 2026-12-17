@@ -188,7 +188,7 @@ update_keyboard_hover(int redraw)
 	xcb_query_pointer_reply_t *reply;
 	size_t index, previous;
 
-	if (!window_mapped)
+	if (!window_mapped || window_resize_pending)
 		return;
 
 	cookie = xcb_query_pointer(connection, window);
@@ -227,9 +227,16 @@ toggle_key(struct key *key)
 void
 keyboard_press(int16_t x, int16_t y)
 {
-	struct key *keys = &conf.keys[arrangement->keys_off];
-	struct key *key = key_at(x, y);
-	size_t previous = kbd_hover;
+	struct key *keys;
+	struct key *key;
+	size_t previous;
+
+	if (window_resize_pending)
+		return;
+
+	keys = &conf.keys[arrangement->keys_off];
+	key = key_at(x, y);
+	previous = kbd_hover;
 	if (key) {
 		kbd_hover = (size_t)(key - keys);
 		if (previous != NONE)

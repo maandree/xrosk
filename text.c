@@ -211,7 +211,9 @@ draw_text(xcb_drawable_t drawable, int16_t x, int16_t y, uint16_t width, uint16_
 	size_t length;
 
 	if (!always) {
-		if (metrics->left > 0 || metrics->width > width - (uint16_t)-metrics->left)
+		if (!centred && metrics->left < 0)
+			return;
+		if (metrics->left >= 0 && (uint16_t)metrics->width > width - (uint16_t)metrics->left)
 			return;
 		if (metrics->ascent + metrics->descent + 4 > (int16_t)height)
 			return;

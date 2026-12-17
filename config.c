@@ -497,6 +497,7 @@ parse_rectangles(const char **inputp, size_t *rectangles_off_out, size_t *nrecta
 	c.c.rectangles[*rectangles_off_out + n2] = c.c.rectangles[*rectangles_off_out];
 	n2 = get_subrectangles(&c.c.rectangles[*rectangles_off_out], &c.c.rectangle_neighbours[*rectangles_off_out], (uint8_t)n);
 	c.c.nrectangles += *nrectangles_out = n2;
+	memset(&c.c.rectangle_neighbours[c.c.nrectangles], 0, sizeof(*c.c.rectangle_neighbours));
 	c.c.nrectangles += 1u;
 
 	return 1;

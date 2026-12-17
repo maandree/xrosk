@@ -1,0 +1,33 @@
+scale 48;
+
+418 1x1+0+0 "Zoom+";
+419 1x1+1+0 "Zoom-";
+420 1x1+2+0 "Unzoom";
+128 1x1+3+0 "Stop";
+223 1x1+4+0 "Cancel";
+206 1x1+5+0 "Close";
+174 1x1+6+0 "Exit";
+130 2x1+7+0 "Properties"; 
+204 3x1+9+0 "All applications";
+372 2x1+12+0 "Full screen";
+
+131 1x1+0+1 "Undo";
+182 1x1+1+1 "Redo";
+133 1x1+2+1 "Copy";
+135 1x1+3+1 "Paste";
+137 1x1+4+1 "Cut";
+134 1x1+5+1 "Open";
+136 1x1+6+1 "Find";
+210 1x1+7+1 "Print";
+181 1x1+8+1 "New";
+234 1x1+9+1 "Save";
+158 2x1+10+1 "Back";
+159 2x1+12+1 "Forward";
+
+156 2x1+0+2 "Bookmarks";
+172 2x1+2+2 "Homepage";
+173 2x1+4+2 "Refresh";
+231 1x1+6+2 "Send";
+232 1x1+7+2 "Reply";
+233 2x1+8+2 "Forward mail";
+584 4x1+10+2 "Next keyboard layout";

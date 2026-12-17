@@ -102,12 +102,13 @@ set_up_keyboard(void)
 	usetup.id.product = 0u; /* XXX add option -p to select (uint16_t; allow both hexadecimal and decimal) */
 	usetup.id.version = 0u; /* XXX add option -V to select (uint16_t; allow both hexadecimal and decimal) */
 	stpcpy(usetup.name, "xrosk emulated keyboard"); /* XXX add option -n to select */
-
 	if (ioctl(uinput_fd, UI_DEV_SETUP, &usetup) < 0)
 		eprintf("ioctl /dev/uinput UI_DEV_SETUP:");
+
 	if (ioctl(uinput_fd, UI_DEV_CREATE) < 0)
 		eprintf("ioctl /dev/uinput UI_DEV_CREATE:");
 
+	memset(sysname, 0, sizeof(sysname)); /* valgrind doesn't know UI_GET_SYSNAME */
 	r = ioctl(uinput_fd, UI_GET_SYSNAME(sizeof(sysname)), sysname);
 	if (r < 0) {
 		eprintf("ioctl /dev/uinput UI_GET_SYSNAME(%zu):", sizeof(sysname));

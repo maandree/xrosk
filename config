@@ -71,3 +71,31 @@ include "arrangements/jis109";
 arrangement "JIS109, ortholinear";
 alias "jis109-o";
 include "arrangements/jis109-o";
+
+arrangement "Special keys";
+alias "special-keys";
+alias "specials";
+include "arrangements/special-keys";
+
+arrangement "Media keys";
+alias "media-keys";
+alias "media";
+include "arrangements/media-keys";
+
+arrangement "Application control keys";
+alias "application-control";
+alias "ac-keys";
+alias "ac";
+include "arrangements/ac-keys";
+
+arrangement "Application launch keys";
+alias "application-launch";
+alias "al-keys";
+alias "al";
+include "arrangements/al-keys";
+
+arrangement "System control keys";
+alias "system-control";
+alias "sc-keys";
+alias "sc";
+include "arrangements/sc-keys";

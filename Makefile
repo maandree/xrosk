@@ -37,7 +37,12 @@ ARRANGEMENTS =\
 	arrangements/universal\
 	arrangements/universal-o\
 	arrangements/common\
-	arrangements/common-o
+	arrangements/common-o\
+	arrangements/special-keys\
+	arrangements/media-keys\
+	arrangements/ac-keys\
+	arrangements/al-keys\
+	arrangements/sc-keys
 
 COMMON =\
 	common/sticky
