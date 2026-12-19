@@ -227,18 +227,65 @@ recreate_window_buffer(void)
 }
 
 
+static uint16_t
+get_fixed_dimensions(void)
+{
+	xcb_get_property_cookie_t cookie;
+	xcb_get_property_reply_t *reply;
+	xcb_atom_t *states;
+	size_t nstates, i;
+	uint16_t ret = 0u;
+
+	cookie = xcb_get_property(connection, 0, window, atoms._NET_WM_STATE, XCB_ATOM_ATOM, 0u, UINT32_MAX);
+	reply = xcb_get_property_reply(connection, cookie, NULL);
+	if (!reply)
+		return 0;
+	if (reply->format == 32u) {
+		states = xcb_get_property_value(reply);
+		nstates = (size_t)xcb_get_property_value_length(reply) / sizeof(*states);
+		for (i = 0u; i < nstates; i++) {
+			if (states[i] == atoms._NET_WM_STATE_FULLSCREEN) {
+				ret = (uint16_t)(XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT);
+				break;
+			} else if (states[i] == atoms._NET_WM_STATE_MAXIMIZED_HORZ) {
+				ret |= (uint16_t)XCB_CONFIG_WINDOW_WIDTH;
+			} else if (states[i] == atoms._NET_WM_STATE_MAXIMIZED_VERT) {
+				ret |= (uint16_t)XCB_CONFIG_WINDOW_HEIGHT;
+			}
+		}
+	}
+	free(reply);
+	return ret;
+}
+
+
 void
 resize_window_for_arrangement(void)
 {
 	uint16_t previous_width = window_width;
 	uint16_t previous_height = window_height;
+	uint16_t mask = (uint16_t)(XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT);
 	uint32_t dimensions[2];
+	size_t ndimensions = 0u;
 
-	scale_rectangles(1.0, 0.0, 0.0);
-	calculate_window_geometry();
-	dimensions[0] = (uint32_t)window_width;
-	dimensions[1] = (uint32_t)window_height;
-	xcb_configure_window(connection, window, XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT, dimensions);
+	mask ^= get_fixed_dimensions();
+
+	if (mask & XCB_CONFIG_WINDOW_WIDTH)
+		dimensions[ndimensions++] = (uint32_t)window_width;
+	if (mask & XCB_CONFIG_WINDOW_HEIGHT)
+		dimensions[ndimensions++] = (uint32_t)window_height;
+	if (ndimensions) {
+		scale_rectangles(1.0, 0.0, 0.0);
+		calculate_window_geometry();
+		xcb_configure_window(connection, window, mask, dimensions);
+	} else {
+		calculate_window_geometry();
+		if (!(mask & XCB_CONFIG_WINDOW_WIDTH))
+			window_width = previous_width;
+		if (!(mask & XCB_CONFIG_WINDOW_HEIGHT))
+			window_height = previous_height;
+	}
+
 	set_minimum_dimension();
 	if (window_width == previous_width && window_height == previous_height) {
 		arrange_keys();
