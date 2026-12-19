@@ -43,6 +43,8 @@
 #define ERROR_HEADER "%s: %s:%zu:%zu: ", argv0, pathname, lineno, column
 #define ERROR_HEADER_EOF "%s: %s:end of file: ", argv0, pathname
 #define ERROR_NULL_BYTE "%s: %s: file contains null bytes\n", argv0, pathname
+#define STACK_INCLUDE(F) "%s:     included from %s:%zu:%zu\n", argv0, (F)->including_pathname,\
+                                                               (F)->including_lineno, (F)->including_column
 
 
 struct keyboard_geometry_state {
@@ -60,6 +62,9 @@ struct keyboard_geometry_state {
 struct included_file {
 	dev_t device;
 	ino_t inode;
+	const char *including_pathname;
+	size_t including_lineno;
+	size_t including_column;
 };
 
 struct configurations_state {
@@ -88,11 +93,23 @@ static size_t lineno;
 static const char *line;
 static const char *pathname;
 static struct configurations_state c;
-static const char *pending_include_position = NULL;
+static const char *pending_include_position_path = NULL;
+static const char *pending_include_position_line = NULL;
 
 const char *selected_config_file = NULL;
 char *home_config_file = NULL;
 struct configurations conf;
+
+
+static size_t
+get_column(const char *position, const char *line_beginning)
+{
+	if (!position || !line_beginning)
+		return 0u;
+
+	/* XXX do proper column counting, not byte counting */
+	return (size_t)(position - line_beginning);
+}
 
 
 static void
@@ -208,6 +225,32 @@ report_errorf(const char *restrict fmt, ...)
 }
 
 
+static void
+add_include_stack(void)
+{
+	const struct included_file *file;
+	int len;
+	size_t i;
+
+	for (i = c.nincluded_files; i-- > 1u;) {
+		file = &c.included_files[i];
+
+		len = snprintf(NULL, 0u, STACK_INCLUDE(file));
+		if (len < 0)
+			eprintf("snprintf:");
+
+		if (c.error_log_len > SIZE_MAX - (size_t)len - 1u)
+			return;
+		EREALLOC(c.error_log, c.error_log_len + (size_t)len + 1u);
+
+		if (sprintf(&c.error_log[c.error_log_len], STACK_INCLUDE(file)) != len)
+			eprintf("sprintf:");
+		c.error_log_len += (size_t)len;
+	}
+}
+
+
+
 PRINTF_FORMAT(2, 3)
 static void
 log_errorf(const char *position, const char *restrict fmt, ...)
@@ -216,7 +259,7 @@ log_errorf(const char *position, const char *restrict fmt, ...)
 	size_t len, column;
 	va_list args1, args2;
 
-	column = position ? (size_t)(position - line) : 0u; /* XXX do proper column counting, not byte counting */
+	column = get_column(position, line);
 
 	va_start(args1, fmt);
 	va_copy(args2, args1);
@@ -241,8 +284,7 @@ log_errorf(const char *position, const char *restrict fmt, ...)
 		c.error_log_len += (size_t)len2;
 		c.error_log[c.error_log_len++] = '\n';
 		c.error_log[c.error_log_len] = '\0';
-
-		/* XXX print include stack */
+		add_include_stack();
 	}
 
 	va_end(args2);
@@ -1137,7 +1179,8 @@ parse_directive(const char **inputp)
 			return 0;
 
 	} else if (TRY_CONSUME_KEYWORD(*inputp, "include")) {
-		pending_include_position = *inputp;
+		pending_include_position_line = position;
+		pending_include_position_path = *inputp;
 		if (!parse_string(inputp, &c.pending_include))
 			return 0;
 
@@ -1180,7 +1223,7 @@ skip_directive(const char **inputp)
 
 
 static int
-add_included_file(int fd)
+add_included_file(int fd, const char *including_position)
 {
 	struct stat st;
 	size_t i;
@@ -1194,6 +1237,9 @@ add_included_file(int fd)
 		EREALLOCARRAY(c.included_files, c.included_files_size += 16u);
 	c.included_files[c.nincluded_files].device = st.st_dev;
 	c.included_files[c.nincluded_files].inode = st.st_ino;
+	c.included_files[c.nincluded_files].including_pathname = pathname;
+	c.included_files[c.nincluded_files].including_lineno = lineno;
+	c.included_files[c.nincluded_files].including_column = get_column(including_position, line);
 	c.nincluded_files += 1u;
 	return 1;
 }
@@ -1237,6 +1283,7 @@ read_configurations(int fd)
 				if (sprintf(&c.error_log[c.error_log_len], ERROR_NULL_BYTE) != ret)
 					eprintf("sprintf:");
 				c.error_log_len += (size_t)ret;
+				add_include_stack();
 			}
 			ret = 0;
 			goto out;
@@ -1270,15 +1317,15 @@ read_configurations(int fd)
 
 			new_fd = open(new_path, O_RDONLY);
 			if (new_fd < 0) {
-				log_errorf(pending_include_position,
-				           "failed to open '%s' for reading: %s\n", new_path, strerror(errno));
+				log_errorf(pending_include_position_path,
+				           "failed to open '%s' for reading: %s", new_path, strerror(errno));
 				free(new_path);
 				ret = 0;
 				goto out;
 			}
 
-			if (!add_included_file(new_fd)) {
-				log_errorf(pending_include_position, "include loop detected for '%s'", new_path);
+			if (!add_included_file(new_fd, pending_include_position_line)) {
+				log_errorf(pending_include_position_path, "include loop detected for '%s'", new_path);
 				close(new_fd);
 				free(new_path);
 				ret = 0;
@@ -1367,7 +1414,7 @@ reload_configurations(const char *initial_arrangement)
 		c.c.key_text_active_hover[i] = GREY(0x00);
 	}
 
-	add_included_file(fd);
+	add_included_file(fd, NULL);
 	ret = read_configurations(fd);
 	close(fd);
 	free(c.included_files);
