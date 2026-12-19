@@ -184,6 +184,7 @@ void
 update_keyboard_hover(int redraw)
 {
 	struct key *key, *keys = &conf.keys[arrangement->keys_off];
+	xcb_generic_error_t *error;
 	xcb_query_pointer_cookie_t cookie;
 	xcb_query_pointer_reply_t *reply;
 	size_t index, previous;
@@ -192,9 +193,11 @@ update_keyboard_hover(int redraw)
 		return;
 
 	cookie = xcb_query_pointer(connection, window);
-	reply = xcb_query_pointer_reply(connection, cookie, NULL);
+	error = NULL;
+	reply = xcb_query_pointer_reply(connection, cookie, &error);
 	if (!reply) {
-		weprintf("could not query pointer position"); /* XXX include cause */
+		weprintf("could not query pointer position: %s", xcb_error_message(error));
+		free(error);
 		return;
 	}
 

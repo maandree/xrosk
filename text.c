@@ -15,6 +15,7 @@ static int16_t font_descent;
 void
 load_font(void)
 {
+	xcb_generic_error_t *error;
 	xcb_query_font_cookie_t cookie;
 	xcb_query_font_reply_t *reply;
 
@@ -22,9 +23,10 @@ load_font(void)
 	xcb_open_font(connection, font, (uint32_t)STRLEN(FONT), FONT);
 
 	cookie = xcb_query_font(connection, font);
-	reply = xcb_query_font_reply(connection, cookie, NULL);
+	error = NULL;
+	reply = xcb_query_font_reply(connection, cookie, &error);
 	if (!reply)
-		eprintf("could not load font %s", FONT); /* XXX include cause */
+		eprintf("could not load font %s: %s", FONT, xcb_error_message(error));
 	font_ascent = reply->font_ascent;
 	font_descent = reply->font_descent;
 	free(reply);
@@ -181,6 +183,7 @@ measure_text(struct text_metrics *mtx_out, const char *text)
 	static xcb_char2b_t *text16 = NULL;
 	static size_t size = 0u;
 
+	xcb_generic_error_t *error;
 	xcb_query_text_extents_cookie_t cookie;
 	xcb_query_text_extents_reply_t *reply;
 	size_t length;
@@ -189,9 +192,10 @@ measure_text(struct text_metrics *mtx_out, const char *text)
 
 	cookie = xcb_query_text_extents(connection, font, (uint32_t)length, text16);
 
-	reply = xcb_query_text_extents_reply(connection, cookie, NULL);
+	error = NULL;
+	reply = xcb_query_text_extents_reply(connection, cookie, &error);
 	if (reply == NULL)
-		eprintf("could not measure text \"%s\"", text); /* XXX include cause */
+		eprintf("could not measure text \"%s\": %s", text, xcb_error_message(error));
 	mtx_out->left = (int16_t)MIN(reply->overall_left, INT16_MAX);
 	mtx_out->ascent = reply->overall_ascent;
 	mtx_out->descent = reply->overall_descent;

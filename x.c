@@ -39,19 +39,66 @@ xcb_gcontext_t fill_gc;
 xcb_gcontext_t text_gc;
 
 
+const char *
+xcb_error_message(const xcb_generic_error_t *error)
+{
+	int connection_error;
+
+	if (error) {
+		switch (error->error_code) {
+		case XCB_REQUEST:        return "Bad request";
+		case XCB_VALUE:          return "Bad value";
+		case XCB_WINDOW:         return "Bad window";
+		case XCB_PIXMAP:         return "Bad pixmap";
+		case XCB_ATOM:           return "Bad atom";
+		case XCB_CURSOR:         return "Bad cursor";
+		case XCB_FONT:           return "Bad font";
+		case XCB_MATCH:          return "Bad match";
+		case XCB_DRAWABLE:       return "Bad drawable";
+		case XCB_ACCESS:         return "Access denied";
+		case XCB_ALLOC:          return "Insufficient resources";
+		case XCB_COLORMAP:       return "Bad colour map";
+		case XCB_G_CONTEXT:      return "Bad graphics context";
+		case XCB_ID_CHOICE:      return "Invalid resource ID";
+		case XCB_NAME:           return "Unknown resource name";
+		case XCB_LENGTH:         return "Invalid request length";
+		case XCB_IMPLEMENTATION: return "Unsupported request";
+		default:                 return "Unknown X server error";
+		}
+	}
+
+	if (!connection)
+		return "could not allocate an X connection";
+
+	connection_error = xcb_connection_has_error(connection);
+	switch (connection_error) {
+	case XCB_CONN_ERROR:                   return "X server connection error";
+	case XCB_CONN_CLOSED_EXT_NOTSUPPORTED: return "X server does not support a required extension";
+	case XCB_CONN_CLOSED_MEM_INSUFFICIENT: return "Insufficient memory for the X server connection";
+	case XCB_CONN_CLOSED_REQ_LEN_EXCEED:   return "X server rejected an oversized request";
+	case XCB_CONN_CLOSED_PARSE_ERR:        return "Invalid DISPLAY variable";
+	case XCB_CONN_CLOSED_INVALID_SCREEN:   return "Requested X screen does not exist";
+	case XCB_CONN_CLOSED_FDPASSING_FAILED: return "X server file-descriptor passing failed";
+	default:                               return "X server did not return an error";
+	}
+}
+
+
 void
 load_atoms(void)
 {
 #define X(A) xcb_intern_atom_cookie_t cookie_##A = xcb_intern_atom(connection, 0, (uint16_t)STRLEN(#A), #A)
 	LIST_ATOMS(X, ;);
 #undef X
+	xcb_generic_error_t *error;
 	xcb_intern_atom_reply_t *reply;
 
 #define X(A)\
 	do {\
-		reply = xcb_intern_atom_reply(connection, cookie_##A, NULL);\
+		error = NULL;\
+		reply = xcb_intern_atom_reply(connection, cookie_##A, &error);\
 		if (!reply)\
-			eprintf("could not intern atom %s", #A); /* XXX include cause */\
+			eprintf("could not intern atom %s: %s", #A, xcb_error_message(error));\
 		atoms.A = reply->atom;\
 		free(reply);\
 	} while (0)
@@ -391,7 +438,7 @@ connect_to_display(void)
 
 	connection = xcb_connect(NULL, &screen_number);
 	if (!connection || xcb_connection_has_error(connection))
-		eprintf("could not connect to the X server"); /* XXX include cause */
+		eprintf("could not connect to the X server: %s", xcb_error_message(NULL));
 
 	iterator = xcb_setup_roots_iterator(xcb_get_setup(connection));
 	while (screen_number-- > 0 && iterator.rem)

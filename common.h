@@ -232,6 +232,7 @@ void window_leave(void);
 extern xcb_gcontext_t fill_gc;
 extern xcb_gcontext_t text_gc;
 extern xcb_connection_t *connection;
+const char *xcb_error_message(const xcb_generic_error_t *error);
 void load_atoms(void);
 void monitor_at(xcb_rectangle_t *rect_out, int16_t x, int16_t y);
 void primary_monitor(xcb_rectangle_t *rect_out);
