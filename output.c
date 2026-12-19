@@ -102,11 +102,11 @@ set_up_keyboard(void)
 		eprintf("ioctl /dev/uinput UI_SET_LEDBIT LED_KANA:");
 
 	memset(&usetup, 0, sizeof(usetup));
-	usetup.id.bustype = BUS_USB; /* XXX add option -b to select */
-	usetup.id.vendor = 0u; /* XXX add option -v to select (uint16_t; allow both hexadecimal and decimal) */
-	usetup.id.product = 0u; /* XXX add option -p to select (uint16_t; allow both hexadecimal and decimal) */
-	usetup.id.version = 0u; /* XXX add option -V to select (uint16_t; allow both hexadecimal and decimal) */
-	stpcpy(usetup.name, "xrosk emulated keyboard"); /* XXX add option -n to select */
+	usetup.id.bustype = keyboard_bus;
+	usetup.id.vendor = keyboard_vendor;
+	usetup.id.product = keyboard_product;
+	usetup.id.version = keyboard_version;
+	stpcpy(usetup.name, keyboard_name);
 	if (ioctl(uinput_fd, UI_DEV_SETUP, &usetup) < 0)
 		eprintf("ioctl /dev/uinput UI_DEV_SETUP:");
 

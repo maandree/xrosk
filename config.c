@@ -98,21 +98,113 @@ struct configurations conf;
 static void
 report_error(const char *s, size_t len)
 {
-	/* XXX use xmessage(1) if available */
-
+	pid_t pid;
 	ssize_t r;
+	int fds[2];
+	size_t off;
 
-	while (len) {
-		r = write(STDERR_FILENO, s, len);
+	for (off = 0u; off < len;) {
+		r = write(STDERR_FILENO, &s[off], len - off);
 		if (r < 0) {
 			if (errno == EINTR)
 				continue;
 			weprintf("write <stderr>:");
-			return;
+			break;
 		}
-		s = &s[r];
-		len -= (size_t)r;
+		off += (size_t)r;
 	}
+
+	pid = fork();
+	switch (pid) {
+	case -1:
+		weprintf("fork:");
+		close(fds[0]);
+		close(fds[1]);
+		return;
+	case 0:
+		break;
+	default:
+		return;
+	}
+
+	if (socketpair(PF_LOCAL, SOCK_STREAM, 0, fds)) {
+		weprintf("socketpair PF_LOCAL SOCK_STREAM 0:");
+		goto out;
+	}
+
+	shutdown(fds[0], SHUT_WR);
+	shutdown(fds[1], SHUT_RD);
+
+	pid = fork();
+	switch (pid) {
+	case -1:
+		weprintf("fork:");
+		close(fds[0]);
+		close(fds[1]);
+		break;
+
+	case 0:
+		close(fds[1]);
+		if (fds[0] != STDIN_FILENO) {
+			if (dup2(fds[0], STDIN_FILENO) != STDIN_FILENO) {
+				weprintf("dup2 <socket> STDIN_FILENO:");
+				break;
+			}
+			close(fds[0]);
+		}
+		execlp("xmessage", "xmessage", "-file", "-", NULL);
+		if (errno != ENOENT)
+			weprintf("execlp xmessage:");
+		break;
+
+	default:
+		close(fds[0]);
+		for (off = 0u; off < len;) {
+			r = send(fds[1], &s[off], len - off, MSG_NOSIGNAL);
+			if (r < 0) {
+				if (errno == EINTR)
+					continue;
+				kill(pid, SIGKILL);
+				break;
+			}
+			off += (size_t)r;
+		}
+		close(fds[1]);
+		break;
+	}
+
+out:
+	_exit(127);
+}
+
+
+PRINTF_FORMAT(1, 2)
+static void
+report_errorf(const char *restrict fmt, ...)
+{
+	int len1;
+	size_t len;
+	va_list args1, args2;
+	char *msg;
+
+	va_start(args1, fmt);
+	va_copy(args2, args1);
+
+	len1 = vsnprintf(NULL, 0u, fmt, args1);
+	if (len1 < 0)
+		eprintf("vsnprintf:");
+	len = (size_t)len1;
+
+	msg = emalloc(len);
+
+	if (vsprintf(msg, fmt, args2) != len1)
+		eprintf("vsprintf:");
+
+	report_error(msg, len);
+	free(msg);
+
+	va_end(args2);
+	va_end(args1);
 }
 
 
@@ -1231,8 +1323,8 @@ reload_configurations(const char *initial_arrangement)
 		fd = open(pathname, O_RDONLY);
 	}
 	if (fd < 0) {
-		/* XXX report error using xmessage(1) if available */
-		eprintf("failed to open %s:", pathname);
+		report_errorf("%s: failed to open %s: %s\n", argv0, pathname, strerror(errno));
+		return 0;
 	}
 
 	memset(&c, 0, sizeof(c));

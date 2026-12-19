@@ -4,11 +4,21 @@ xrosk - Keyboard emulator from X
 
 .SH SYNOPSIS
 .B xrosk
+[-b
+.IR bus ]
 [-c
 .IR config-file ]
 [-k
 .IR arrangement ]
-[-fKmsTt]
+[-n
+.IR name ]
+[-p
+.IR product ]
+[-V
+.IR version ]
+[-v
+.IR vendor ]
+[-fIKmsTt]
 
 .SH DESCRIPTION
 .BR xrosk ,
@@ -32,6 +42,49 @@ The process needs write-access to
 .B xrosk
 supports the following options:
 .TP
+.BR -b \ \fIbus\fP
+Supported values are (case insensitive):
+.BR adb ,
+.BR amiga ,
+.BR atari ,
+.BR bluetooth ,
+.BR cec ,
+.BR gameport ,
+.BR gsc ,
+.BR hil ,
+.BR host ,
+.BR i2c ,
+.BR i8042 ,
+.BR isa ,
+.BR isapnp ,
+.BR ishtp ,
+.BR parport ,
+.BR pci ,
+.BR rmi ,
+.BR rs232 ,
+.BR sdw ,
+.BR sfh ,
+.BR spi ,
+.BR usb ,
+.BR virtual ,
+and
+.BR xtkbd .
+
+.B ishtp
+may also be written as
+.BR "intel ishtp" ,
+.BR intel-ishtp ,
+or
+.BR intel_ishtp ,
+and
+.B sfh
+may likewise be written as
+.BR "amd sfh" ,
+.BR amd-sfh ,
+or
+.BR amd_sfh .
+
+.TP
 .BR -c \ \fIconfig-file\fP
 Select configuration file to load.
 
@@ -47,6 +100,9 @@ if set and non-empty), or if not available,
 .B -f
 Use fullscreen mode.
 .TP
+.B -I
+Allow the window to receive keyboard focus.
+.TP
 .B -K
 Do not display keycodes.
 .TP
@@ -56,6 +112,17 @@ when the utility starts.
 .TP
 .B -m
 Start with window maximised in both dimensions.
+.TP
+.BR -n \ \fIname\fP
+Set the emulated keyboard's name.
+
+Up to 79 bytes are allowed.
+.TP
+.BR -p \ \fIproduct\fP
+Set the emulated keyboard's 16-bit product ID.
+
+The value may be decimal or hexadecimal with a
+.BR 0x -prefix.
 .TP
 .B -s
 Start with window in sticky mode.
@@ -68,6 +135,18 @@ is also specified display keycode instead.
 .TP
 .B -t
 Start with window in always-on-top mode.
+.TP
+.BR -V \ \fIversion\fP
+Set the emulated keyboard's 16-bit version.
+
+The value may be decimal or hexadecimal with a
+.BR 0x -prefix.
+.TP
+.BR -v \ \fIvendor\fP
+Set the emulated keyboard's 16-bit vendor ID.
+
+The value may be decimal or hexadecimal with a
+.BR 0x -prefix.
 
 .SH OPERANDS
 None.

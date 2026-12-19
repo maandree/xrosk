@@ -2,16 +2,77 @@
 #include "common.h"
 #include <poll.h>
 
-USAGE("[-c config-file] [-k arrangement] [-fKmsTt]");
+USAGE("[-b bus] [-c config-file] [-k arrangement] [-n name] [-p product] [-V version] [-v vendor] [-fIKmsTt]");
 
 
 int running = 1;
-int hide_keycodes;
-int no_custom_texts;
-int start_maximised;
-int start_fullscreen;
-int start_above;
-int start_sticky;
+int hide_keycodes = 0;
+int no_custom_texts = 0;
+int start_maximised = 0;
+int start_fullscreen = 0;
+int start_above = 0;
+int start_sticky = 0;
+int can_have_keyboard_focus = 0;
+uint16_t keyboard_bus = BUS_VIRTUAL;
+uint16_t keyboard_vendor = 0;
+uint16_t keyboard_product = 0;
+uint16_t keyboard_version = 0;
+const char *keyboard_name = "xrosk emulated keyboard";
+
+
+PURE static uint16_t
+parse_keyboard_bus(const char *value)
+{
+#define PLAIN(E) if (!strcasecmp(value, #E)) return BUS_##E
+	PLAIN(ADB);
+	PLAIN(AMIGA);
+	PLAIN(ATARI);
+	PLAIN(BLUETOOTH);
+	PLAIN(CEC);
+	PLAIN(GAMEPORT);
+	PLAIN(GSC);
+	PLAIN(HIL);
+	PLAIN(HOST);
+	PLAIN(I2C);
+	PLAIN(I8042);
+	PLAIN(ISA);
+	PLAIN(ISAPNP);
+	if (!strcasecmp(value, "ISHTP")) return BUS_INTEL_ISHTP;
+	if (!strcasecmp(value, "Intel ISHTP")) return BUS_INTEL_ISHTP;
+	if (!strcasecmp(value, "intel-ishtp")) return BUS_INTEL_ISHTP;
+	PLAIN(INTEL_ISHTP);
+	PLAIN(PARPORT);
+	PLAIN(PCI);
+	PLAIN(RMI);
+	PLAIN(RS232);
+	PLAIN(SDW);
+	if (!strcasecmp(value, "SFH")) return BUS_AMD_SFH;
+	if (!strcasecmp(value, "AMD SFH")) return BUS_AMD_SFH;
+	if (!strcasecmp(value, "AMD-SFH")) return BUS_AMD_SFH;
+	PLAIN(AMD_SFH);
+	PLAIN(SPI);
+	PLAIN(USB);
+	PLAIN(VIRTUAL);
+	PLAIN(XTKBD);
+#undef PLAIN
+	usage();
+}
+
+
+static uint16_t
+parse_keyboard_id(const char *value)
+{
+	uint_least16_t id;
+	char *end;
+	int base = (value[0u] == '0' && (value[1u] == 'x' || value[1u] == 'X')) ? 16 : 10;
+	if ('0' > *value || *value > '9')
+		usage();
+	errno = 0;
+	id = strtou16(value, &end, base);
+	if (errno || *end)
+		usage();
+	return (uint16_t)id;
+}
 
 
 static char *
@@ -47,11 +108,17 @@ main(int argc, char *argv[])
 	struct pollfd fds[2];
 
 	ARGBEGIN {
+	case 'b':
+		keyboard_bus = parse_keyboard_bus(ARG());
+		break;
 	case 'c':
 		selected_config_file = ARG();
 		break;
 	case 'f':
 		start_fullscreen = 1;
+		break;
+	case 'I':
+		can_have_keyboard_focus = 1;
 		break;
 	case 'K':
 		hide_keycodes = 1;
@@ -62,6 +129,14 @@ main(int argc, char *argv[])
 	case 'm':
 		start_maximised = 1;
 		break;
+	case 'n':
+		keyboard_name = ARG();
+		if (strlen(keyboard_name) >= UINPUT_MAX_NAME_SIZE)
+			usage();
+		break;
+	case 'p':
+		keyboard_product = parse_keyboard_id(ARG());
+		break;
 	case 's':
 		start_sticky = 1;
 		break;
@@ -71,12 +146,21 @@ main(int argc, char *argv[])
 	case 't':
 		start_above = 1;
 		break;
+	case 'V':
+		keyboard_version = parse_keyboard_id(ARG());
+		break;
+	case 'v':
+		keyboard_vendor = parse_keyboard_id(ARG());
+		break;
 	default:
 		usage();
 	} ARGEND;
 
 	if (argc)
 		usage();
+
+	if (signal(SIGCHLD, SIG_IGN) == SIG_ERR)
+		eprintf("signal SIGCHLD SIG_IGN:");
 
 	home_config_file = get_home_config_file();
 	connect_to_display();

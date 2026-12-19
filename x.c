@@ -364,7 +364,7 @@ create_main_window(void)
 	                    XCB_ATOM_STRING, 8u, (uint32_t)ELEMSOF(wm_class), wm_class);
 
 	wm_hints[0] = 1u << 0; /* InputHint */
-	wm_hints[1] = 0u;
+	wm_hints[1] = (uint32_t)can_have_keyboard_focus;
 	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms.WM_HINTS,
 	                    atoms.WM_HINTS, 32u, (uint32_t)ELEMSOF(wm_hints), wm_hints);
 

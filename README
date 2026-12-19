@@ -2,7 +2,8 @@ NAME
 	xrosk - Keyboard emulator from X
 
 SYNOPSIS
-	xrosk [-c config-file] [-k arrangement] [-fKmsTt]
+	xrosk [-b bus] [-c config-file] [-k arrangement] [-n name]
+	      [-p product] [-V version] [-v vendor] [-fIKmsTt]
 
 DESCRIPTION
 	xrosk, or "X raw on-screen keyboard", is a keyboard emulator
@@ -22,6 +23,17 @@ DESCRIPTION
 OPTIONS
 	xrosk supports the following options:
 
+	-b bus
+		Set the virtual keyboard's bus type.
+
+		Supported values are (case insensitive): adb, amiga,
+		atari, bluetooth, cec, gameport, gsc, hil, host, i2c,
+		i8042, isa, isapnp, ishtp, parport, pci, rmi, rs232,
+		sdw, sfh, spi, usb, virtual, and xtkbd. ishtp may
+		also be written as intel ishtp, intel-ishtp, or
+		intel_ishtp, and sfh may likewise be written as
+		amd sfh, amd-sfh, or amd_sfh.
+
 	-c config-file
 		Select configuration file to load.
 
@@ -31,6 +43,9 @@ OPTIONS
 
 	-f
 		Use fullscreen mode.
+
+	-I
+		Allow the window to receive keyboard focus.
 
 	-K
 		Do not display keycodes.
@@ -42,6 +57,16 @@ OPTIONS
 	-m
 		Start with window maximised in both dimensions.
 
+	-n name
+		Set the virtual keyboard's name.
+
+		Up to 79 bytes are allowed.
+
+	-p product
+		Set the virtual keyboard's 16-bit product ID.
+
+		The value may be decimal or hexadecimal with a 0x-prefix.
+
 	-s
 		Start with window in sticky mode.
 
@@ -51,6 +76,16 @@ OPTIONS
 
 	-t
 		Start with window in always-on-top mode.
+
+	-V version
+		Set the virtual keyboard's 16-bit version.
+
+		The value may be decimal or hexadecimal with a 0x-prefix.
+
+	-v vendor
+		Set the virtual keyboard's 16-bit vendor ID.
+
+		The value may be decimal or hexadecimal with a 0x-prefix.
 
 OPERANDS
 	None.
