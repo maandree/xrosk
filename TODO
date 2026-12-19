@@ -4,7 +4,7 @@ CRITICAL: holding down super (or other key, depending on the window manager)
 
 Document configuration file format.
 
-Add option to put window a panel rather than as a window.
+Add option to put window as a panel rather than as a window.
 
 Resolve issues marked "XXX".
 
