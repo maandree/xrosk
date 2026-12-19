@@ -39,6 +39,22 @@ xcb_gcontext_t fill_gc;
 xcb_gcontext_t text_gc;
 
 
+static int
+get_submenu(size_t *level_out, xcb_window_t window_id)
+{
+	size_t i;
+	if (window_id == XCB_NONE)
+		return 0;
+	for (i = 0u; i < conf.max_level; i++) {
+		if (submenus[i] == window_id) {
+			*level_out = i;
+			return 1;
+		}
+	}
+	return 0;
+}
+
+
 const char *
 xcb_error_message(const xcb_generic_error_t *error)
 {
@@ -425,9 +441,10 @@ create_main_window(void)
 }
 
 
-static void
-create_menu_window(void)
+static xcb_window_t
+create_a_menu_window(uint16_t width, uint16_t height)
 {
+	xcb_window_t window_id;
 	uint32_t menu_values[] = {
 		conf.menuitem_inactive, 1u, 1u,
 		XCB_EVENT_MASK_EXPOSURE |
@@ -436,15 +453,24 @@ create_menu_window(void)
 		XCB_EVENT_MASK_LEAVE_WINDOW
 	};
 
-	menu = xcb_generate_id(connection);
-	xcb_create_window(connection, XCB_COPY_FROM_PARENT, menu,
-	                  screen->root, 0, 0, menu_width, menu_height, 0u,
+	window_id = xcb_generate_id(connection);
+	xcb_create_window(connection, XCB_COPY_FROM_PARENT, window_id,
+	                  screen->root, 0, 0, width, height, 0u,
 	                  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
 	                  XCB_CW_BACK_PIXEL |
 	                  XCB_CW_EVENT_MASK |
 	                  XCB_CW_OVERRIDE_REDIRECT |
 	                  XCB_CW_SAVE_UNDER,
 	                  menu_values);
+
+	return window_id;
+}
+
+
+static void
+create_menu_window(void)
+{
+	menu = create_a_menu_window(menu_width, menu_height);
 }
 
 
@@ -462,7 +488,7 @@ create_windows(void)
 	if (initial_height)
 		window_height = initial_height;
 	arrange_keys();
-	calculate_menu_geometry();
+	set_up_menu();
 
 	create_main_window();
 	create_menu_window();
@@ -478,6 +504,16 @@ create_windows(void)
 
 	xcb_map_window(connection, window);
 	request_initial_window_state();
+}
+
+
+void
+create_missing_submenus(void)
+{
+	static size_t nhave = 0u;
+
+	for (; nhave < (size_t)conf.max_level; nhave++)
+		submenus[nhave] = create_a_menu_window(1u, 1u);
 }
 
 
@@ -515,10 +551,13 @@ void
 event_expose(xcb_generic_event_t *event)
 {
 	xcb_expose_event_t *e = (void *)(unsigned char *)event;
+	size_t level;
 	if (e->window == window && !window_resize_pending)
 		draw_window();
 	else if (e->window == menu)
 		draw_menu();
+	else if (get_submenu(&level, e->window))
+		draw_submenu(level);
 }
 
 
@@ -561,10 +600,13 @@ void
 event_motion_notify(xcb_generic_event_t *event)
 {
 	xcb_motion_notify_event_t *e = (void *)(unsigned char *)event;
-	if (e->event == window && !menu_visible && !pressing)
+	size_t level;
+	if (!menu_visible && e->event == window && !pressing)
 		update_keyboard_hover(1);
-	else if (e->event == menu && menu_visible)
-		menu_motion(e->event_x, e->event_y);
+	else if (menu_visible && e->event == menu)
+		menu_motion(e->event_x, e->event_y, e->root_x, e->root_y);
+	else if (menu_visible && get_submenu(&level, e->event))
+		submenu_motion(level, e->event_x, e->event_y, e->root_x, e->root_y);
 }
 
 
@@ -572,10 +614,13 @@ void
 event_leave_notify(xcb_generic_event_t *event)
 {
 	xcb_leave_notify_event_t *e = (void *)event;
+	size_t level;
 	if (e->event == window && !pressing)
 		window_leave();
 	else if (e->event == menu)
 		menu_leave();
+	else if (get_submenu(&level, e->event))
+		submenu_leave(level, e->root_x, e->root_y);
 }
 
 
@@ -583,10 +628,18 @@ void
 event_button_press(xcb_generic_event_t *event)
 {
 	xcb_button_press_event_t *e = (void *)event;
+	size_t level;
+	int hide;
 	if (menu_visible) {
-		if (e->event == menu && e->detail == 1u)
-			menu_click(e->event_x, e->event_y);
-		hide_menu();
+		hide = 1;
+		if (e->detail == 1u) {
+			if (e->event == menu)
+				hide = menu_click(e->event_x, e->event_y);
+			else if (get_submenu(&level, e->event))
+				hide = submenu_click(level, e->event_x, e->event_y);
+		}
+		if (hide)
+			hide_menu();
 	} else if (e->event == window) {
 		if (e->detail == 1u || e->detail == 2u) {
 			if (!pressing)

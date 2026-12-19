@@ -94,6 +94,18 @@ struct arrangement {
 	size_t leds_off, nleds;
 };
 
+struct menuitem {
+	size_t name_off;
+	size_t subitem_index;
+	size_t nsubmenus;
+	uint16_t width;
+	uint16_t height;
+	uint16_t menuitem_height;
+	int16_t x;
+	int16_t y;
+	uint8_t selected : 1;
+};
+
 struct grid_neighbours {
 	uint8_t nw : 1, n : 1, ne : 1;
 	uint8_t  w : 1,         e : 1;
@@ -114,7 +126,10 @@ struct configurations {
 	size_t nleds;
 	struct arrangement *arrangements;
 	size_t narrangements;
+	struct menuitem *menuitems;
+	size_t nmenuitems;
 	char *text;
+	uint8_t max_level;
 	uint32_t menu_border;
 	uint32_t menuitem_inactive;
 	uint32_t menuitem_inactive_hover;
@@ -175,17 +190,19 @@ void keyboard_release(int primary);
 extern uint16_t menu_width;
 extern uint16_t menu_height;
 extern uint16_t menuitem_height;
-extern size_t menu_hover;
 extern int8_t menu_visible;
-void calculate_menu_geometry(void);
+void set_up_menu(void);
 void hide_menu(void);
 void show_menu(int16_t root_x, int16_t root_y);
 PURE size_t menuitem_at(int16_t x, int16_t y);
-void draw_menuitem(size_t index);
 void draw_menu(void);
-void menu_motion(int16_t x, int16_t y);
+void menu_motion(int16_t x, int16_t y, int16_t root_x, int16_t root_y);
 void menu_leave(void);
-void menu_click(int16_t x, int16_t y);
+int menu_click(int16_t x, int16_t y);
+void draw_submenu(size_t level);
+void submenu_motion(size_t level, int16_t x, int16_t y, int16_t root_x, int16_t root_y);
+void submenu_leave(size_t level, int16_t root_x, int16_t root_y);
+int submenu_click(size_t level, int16_t x, int16_t y);
 
 
 /* output.c */
@@ -211,6 +228,7 @@ void draw_text(xcb_drawable_t drawable, int16_t x, int16_t y, uint16_t width, ui
 /* window.c */
 extern xcb_window_t window;
 extern xcb_window_t menu;
+extern xcb_window_t submenus[256];
 extern xcb_dbe_back_buffer_t window_buffer;
 extern int window_double_buffered;
 extern int window_mapped;
@@ -238,6 +256,7 @@ void monitor_at(xcb_rectangle_t *rect_out, int16_t x, int16_t y);
 void primary_monitor(xcb_rectangle_t *rect_out);
 void resize_window_for_arrangement(void);
 void create_windows(void);
+void create_missing_submenus(void);
 void connect_to_display(void);
 void event_none(xcb_generic_event_t *event);
 void event_expose(xcb_generic_event_t *event);

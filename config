@@ -1,109 +1,126 @@
 h-kill 0 2;
 v-kill 0 2;
 margin 16;
+delimiter "/";
+
+
+# --- Staggered ---
 
 arrangement "Universal";
 include "arrangements/universal";
 
-arrangement "Universal, ortholinear";
-alias "universal-o";
-include "arrangements/universal-o";
-
 arrangement "Common";
 include "arrangements/common";
-
-arrangement "Common, ortholinear";
-alias "common-o";
-include "arrangements/common-o";
 
 arrangement "ISO105";
 include "arrangements/iso105";
 
-arrangement "ISO105, ortholinear";
-alias "iso105-o";
-include "arrangements/iso105-o";
-
 arrangement "ANSI105";
 include "arrangements/ansi105";
-
-arrangement "ANSI105, ortholinear";
-alias "ansi105-o";
-include "arrangements/ansi105-o";
 
 arrangement "ISO104";
 include "arrangements/iso104";
 
-arrangement "ISO104, ortholinear";
-alias "iso104-o";
-include "arrangements/iso104-o";
-
 arrangement "ANSI104";
 include "arrangements/ansi104";
-
-arrangement "ANSI104, ortholinear";
-alias "ansi104-o";
-include "arrangements/ansi104-o";
 
 arrangement "X104";
 include "arrangements/x104";
 
-arrangement "X104, ortholinear";
-alias "x104-o";
-include "arrangements/x104-o";
-
 arrangement "ABNT107";
 include "arrangements/abnt107";
-
-arrangement "ABNT107, ortholinear";
-alias "abnt107-o";
-include "arrangements/abnt107-o";
 
 arrangement "KS106";
 include "arrangements/ks106";
 
-arrangement "KS106, ortholinear";
-alias "ks106-o";
-include "arrangements/ks106-o";
-
 arrangement "JIS109";
 include "arrangements/jis109";
 
-arrangement "JIS109, ortholinear";
+
+# --- Ortholinear ---
+
+arrangement "Ortholinear/Universal";
+alias "universal-o";
+include "arrangements/universal-o";
+
+arrangement "Ortholinear/Common";
+alias "common-o";
+include "arrangements/common-o";
+
+arrangement "Ortholinear/ISO105";
+alias "iso105-o";
+include "arrangements/iso105-o";
+
+arrangement "Ortholinear/ANSI105";
+alias "ansi105-o";
+include "arrangements/ansi105-o";
+
+arrangement "Ortholinear/ISO104";
+alias "iso104-o";
+include "arrangements/iso104-o";
+
+arrangement "Ortholinear/ANSI104";
+alias "ansi104-o";
+include "arrangements/ansi104-o";
+
+arrangement "Ortholinear/X104";
+alias "x104-o";
+include "arrangements/x104-o";
+
+arrangement "Ortholinear/ABNT107";
+alias "abnt107-o";
+include "arrangements/abnt107-o";
+
+arrangement "Ortholinear/KS106";
+alias "ks106-o";
+include "arrangements/ks106-o";
+
+arrangement "Ortholinear/JIS109";
 alias "jis109-o";
 include "arrangements/jis109-o";
 
-arrangement "Special keys";
+
+# --- Extra keys ---
+
+arrangement "Extra keys/Special keys";
+alias "Special keys";
 alias "special-keys";
 alias "specials";
 include "arrangements/special-keys";
 
-arrangement "Media keys";
+arrangement "Extra keys/Media keys";
+alias "Media keys";
 alias "media-keys";
 alias "media";
 include "arrangements/media-keys";
 
-arrangement "Application control keys";
+arrangement "Extra keys/Application control keys";
+alias "Application control keys";
 alias "application-control";
 alias "ac-keys";
 alias "ac";
 include "arrangements/ac-keys";
 
-arrangement "Application launch keys";
+arrangement "Extra keys/Application launch keys";
+alias "Application launch keys";
 alias "application-launch";
 alias "al-keys";
 alias "al";
 include "arrangements/al-keys";
 
-arrangement "System control keys";
+arrangement "Extra keys/System control keys";
+alias "System control keys";
 alias "system-control";
 alias "sc-keys";
 alias "sc";
 include "arrangements/sc-keys";
 
-arrangement "Multikeys";
+arrangement "Extra keys/Multikeys";
+alias "Multikeys";
 include "arrangements/multikeys";
 
-arrangement "Non-keyboard input";
+arrangement "Extra keys/Non-keyboard input";
+alias "Non-keyboard input";
 alias "non-keyboard";
 alias "nonkeyboard";
 alias "gaming";

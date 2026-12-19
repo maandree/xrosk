@@ -13,6 +13,14 @@
 	  skip_whitespace(&(HAVE)),\
 	  1))
 
+#define CHECK_IS_NONE(WHAT, VALUE)\
+	do {\
+		if ((VALUE) != NONE) {\
+			log_errorf(position, "'%s' already configured", WHAT);\
+			return 0;\
+		}\
+	} while (0)
+
 #define CHECK_UNIQUE(WHAT, FLAG)\
 	do {\
 		if (FLAG) {\
@@ -34,6 +42,14 @@
 	do {\
 		if (!c.c.narrangements) {\
 			log_errorf(position, "global default '%s' cannot be declared", WHAT);\
+			return 0;\
+		}\
+	} while (0)
+
+#define CHECK_IS_GLOBAL(WHAT)\
+	do {\
+		if (c.c.narrangements) {\
+			log_errorf(position, "'%s' configuration must be global", WHAT);\
 			return 0;\
 		}\
 	} while (0)
@@ -85,6 +101,7 @@ struct configurations_state {
 	size_t error_log_len;
 	size_t pending_include;
 	size_t alias_arrangement;
+	size_t delimiter_off;
 	const char *initial_arrangement;
 };
 
@@ -1082,6 +1099,12 @@ parse_directive(const char **inputp)
 			return 0;
 		c.c.nkeys += 1u;
 
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "delimiter")) {
+		CHECK_IS_GLOBAL("delimiter");
+		CHECK_IS_NONE("delimiter", c.delimiter_off);
+		if (!parse_string(inputp, &c.delimiter_off))
+			return 0;
+
 	} else if (TRY_CONSUME_KEYWORD(*inputp, "arrangement")) {
 		if (!c.c.narrangements)
 			c.default_geometry = c.options.geometry;
@@ -1357,6 +1380,83 @@ out:
 }
 
 
+static size_t
+insert_menuitems(size_t first, size_t count, size_t text_off, uint8_t level, uint8_t *max_levelp)
+{
+	size_t delimiter_len;
+	size_t end = first + count;
+	const char *t, *p;
+	size_t nitems = 0u;
+	size_t prefix;
+	size_t i, menu_i;
+
+	if (level > *max_levelp)
+		*max_levelp = level;
+
+	if (c.delimiter_off == NONE) {
+		EREALLOCARRAY(c.c.menuitems, c.c.nmenuitems + count);
+		memset(&c.c.menuitems[c.c.nmenuitems], 0, count * sizeof(*c.c.menuitems));
+		for (i = first; i < end; i++, c.c.nmenuitems++) {
+			t = &c.c.text[c.c.arrangements[i].name_off + text_off];
+			p = strstr(t, &c.c.text[c.delimiter_off]);
+			c.c.menuitems[c.c.nmenuitems].name_off = c.c.arrangements[i].name_off + text_off;
+			c.c.menuitems[c.c.nmenuitems].subitem_index = i;
+		}
+		return count;
+	}
+
+	delimiter_len = strlen(&c.c.text[c.delimiter_off]);
+
+	for (i = first; i < end; nitems++) {
+		t = &c.c.text[c.c.arrangements[i].name_off + text_off];
+		p = strstr(t, &c.c.text[c.delimiter_off]);
+		if (!p) {
+			i++;
+			continue;
+		}
+		t -= text_off;
+		prefix = (size_t)(&p[delimiter_len] - t);
+		for (++i; i < end; i++)
+			if (strncmp(t, &c.c.text[c.c.arrangements[i].name_off], prefix))
+				break;
+	}
+
+	EREALLOCARRAY(c.c.menuitems, c.c.nmenuitems + nitems);
+	memset(&c.c.menuitems[c.c.nmenuitems], 0, nitems * sizeof(*c.c.menuitems));
+	menu_i = c.c.nmenuitems;
+	c.c.nmenuitems += nitems;
+
+	for (i = first; i < end;) {
+		t = &c.c.text[c.c.arrangements[i].name_off + text_off];
+		p = strstr(t, &c.c.text[c.delimiter_off]);
+		if (!p) {
+			c.c.menuitems[menu_i].name_off = c.c.arrangements[i].name_off + text_off;
+			c.c.menuitems[menu_i].subitem_index = i;
+			menu_i++;
+			i++;
+			continue;
+		}
+		prefix = (size_t)(p - t);
+		c.c.menuitems[menu_i].name_off = add_text(t, prefix);
+		c.c.menuitems[menu_i].subitem_index = c.c.nmenuitems;
+		t -= text_off;
+		prefix += text_off + delimiter_len;
+		c.c.menuitems[menu_i].nsubmenus = 1u;
+		for (++i; i < end; i++) {
+			if (strncmp(t, &c.c.text[c.c.arrangements[i].name_off], prefix))
+				break;
+			c.c.menuitems[menu_i].nsubmenus += 1u;
+		}
+		insert_menuitems(i - c.c.menuitems[menu_i].nsubmenus,
+		                 c.c.menuitems[menu_i].nsubmenus,
+		                 prefix, (uint8_t)(level + 1u), max_levelp);
+		menu_i++;
+	}
+
+	return nitems;
+}
+
+
 int
 reload_configurations(const char *initial_arrangement)
 {
@@ -1380,6 +1480,7 @@ reload_configurations(const char *initial_arrangement)
 	c.c.rectangle_neighbours = NULL;
 	c.c.keys = NULL;
 	c.c.leds = NULL;
+	c.c.menuitems = NULL;
 	c.c.text = NULL;
 	c.included_files = NULL;
 	c.ellipsis = NONE;
@@ -1388,6 +1489,8 @@ reload_configurations(const char *initial_arrangement)
 	c.error_log = NULL;
 	c.pending_include = NONE;
 	c.alias_arrangement = NONE;
+	c.delimiter_off = NONE;
+
 	c.initial_arrangement = initial_arrangement;
 	c.c.menu_border = GREY(0x60);
 	c.c.menuitem_inactive = GREY(0x20);
@@ -1438,6 +1541,7 @@ reload_configurations(const char *initial_arrangement)
 		free(c.c.keys);
 		free(c.c.leds);
 		free(c.c.arrangements);
+		free(c.c.menuitems);
 		free(c.c.text);
 		return 0;
 	}
@@ -1462,6 +1566,8 @@ reload_configurations(const char *initial_arrangement)
 			eprintf("could not find arrangement '%s'", initial_arrangement);
 	}
 
+	c.c.nmenuitems = insert_menuitems(0u, c.c.narrangements, 0u, 0u, &c.c.max_level);
+
 	c.c.scaled_rectangles = EREALLOCARRAY(conf.scaled_rectangles, c.c.nrectangles);
 	c.c.displayed_rectangles = EREALLOCARRAY(conf.displayed_rectangles, c.c.nrectangles);
 	free(conf.rectangles);
@@ -1470,6 +1576,7 @@ reload_configurations(const char *initial_arrangement)
 	free(conf.keys);
 	free(conf.leds);
 	free(conf.arrangements);
+	free(conf.menuitems);
 	free(conf.text);
 	conf = c.c;
 	arrangement = &conf.arrangements[arrangement_index];

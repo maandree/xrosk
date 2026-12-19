@@ -8,8 +8,6 @@ Add option to put window a panel rather than as a window.
 
 Resolve issues marked "XXX".
 
-Maybe add arrangement groups (nested menus).
-
 There are currently two ways to press a key: normally click and
 sticky press; sticky should have two subtypes: as it is now
 (manual release) and release-on-release, that is, automatically

@@ -4,6 +4,7 @@
 
 xcb_window_t window;
 xcb_window_t menu;
+xcb_window_t submenus[256];
 xcb_dbe_back_buffer_t window_buffer;
 int window_double_buffered;
 int window_mapped;

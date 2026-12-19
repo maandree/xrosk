@@ -197,8 +197,8 @@ measure_text(struct text_metrics *mtx_out, const char *text)
 	if (reply == NULL)
 		eprintf("could not measure text \"%s\": %s", text, xcb_error_message(error));
 	mtx_out->left = (int16_t)MIN(reply->overall_left, INT16_MAX);
-	mtx_out->ascent = reply->overall_ascent;
-	mtx_out->descent = reply->overall_descent;
+	mtx_out->ascent = MAX(reply->overall_ascent, font_ascent);
+	mtx_out->descent = MAX(reply->overall_descent, font_descent);
 	mtx_out->width = (int16_t)MIN(reply->overall_width, INT16_MAX);
 	free(reply);
 }
