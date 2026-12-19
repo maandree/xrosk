@@ -5,12 +5,15 @@
 
 
 static size_t press_count[MAX_KEYCODE + 1u];
-static uint8_t registered[MAX_KEYCODE / 8u + 1u];
 static uint8_t led_states[LED_MAX / 8u + 1u];
+#if !PRINT_DONT_EMULATE
+static uint8_t registered[MAX_KEYCODE / 8u + 1u];
+#endif
 
 int uinput_fd = -1;
 
 
+#if !PRINT_DONT_EMULATE
 static int
 check_has_new_keys(void)
 {
@@ -29,6 +32,7 @@ check_has_new_keys(void)
 
 	return new;
 }
+#endif
 
 
 void
@@ -181,6 +185,7 @@ update_keyboard_leds(void)
 }
 
 
+#if !PRINT_DONT_EMULATE
 static void
 xwrite(const void *data, size_t n)
 {
@@ -202,6 +207,7 @@ xwrite(const void *data, size_t n)
 		}
 	}
 }
+#endif
 
 
 static void

@@ -890,6 +890,7 @@ parse_key(const char **inputp, struct key *key_out)
 		key_out->released_keycodes_off = key_out->pressed_keycodes_off + key_out->npressed_keycodes - 1u;
 		for (i = 1u; i < key_out->npressed_keycodes; i++)
 			c.c.keycodes[key_out->released_keycodes_off + i] = c.c.keycodes[key_out->released_keycodes_off - i];
+		c.c.nkeycodes += key_out->npressed_keycodes - 1u;
 	}
 
 	(void) parse_key_mode(inputp, &key_out->mode);
