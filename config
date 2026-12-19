@@ -99,3 +99,6 @@ alias "system-control";
 alias "sc-keys";
 alias "sc";
 include "arrangements/sc-keys";
+
+arrangement "Multikeys";
+include "arrangements/multikeys";

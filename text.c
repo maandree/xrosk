@@ -7,6 +7,7 @@
 
 xcb_font_t font;
 
+
 static int16_t font_ascent;
 static int16_t font_descent;
 
@@ -215,7 +216,7 @@ draw_text(xcb_drawable_t drawable, int16_t x, int16_t y, uint16_t width, uint16_
 			return;
 		if (metrics->left >= 0 && (uint16_t)metrics->width > width - (uint16_t)metrics->left)
 			return;
-		if (metrics->ascent + metrics->descent + 4 > (int16_t)height)
+		if (font_ascent + font_descent > (int16_t)height)
 			return;
 	}
 

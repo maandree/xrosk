@@ -42,7 +42,8 @@ ARRANGEMENTS =\
 	arrangements/media-keys\
 	arrangements/ac-keys\
 	arrangements/al-keys\
-	arrangements/sc-keys
+	arrangements/sc-keys\
+	arrangements/multikeys
 
 COMMON =\
 	common/sticky

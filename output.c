@@ -61,8 +61,13 @@ set_up_keyboard(void)
 		tear_down_keyboard();
 
 	uinput_fd = open("/dev/uinput", O_RDWR | O_NONBLOCK | O_CLOEXEC);
-	if (uinput_fd < 0)
-		eprintf("open /dev/uinput O_RDWR|O_NONBLOCK|O_CLOEXEC:");
+	if (uinput_fd < 0) {
+		if (errno == ENODEV)
+			eprintf("open /dev/uinput O_RDWR|O_NONBLOCK|O_CLOEXEC: %s; %s",
+			        strerror(ENODEV), "probably unable to load kernel module 'uinput'");
+		else
+			eprintf("open /dev/uinput O_RDWR|O_NONBLOCK|O_CLOEXEC:");
+	}
 	if (uinput_fd <= STDERR_FILENO) {
 		r = fcntl(uinput_fd, F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
 		if (r <= STDERR_FILENO) {
@@ -108,14 +113,16 @@ set_up_keyboard(void)
 	if (ioctl(uinput_fd, UI_DEV_CREATE) < 0)
 		eprintf("ioctl /dev/uinput UI_DEV_CREATE:");
 
-	memset(sysname, 0, sizeof(sysname)); /* valgrind doesn't know UI_GET_SYSNAME */
+	memset(sysname, 0, sizeof(sysname)); /* valgrind doesn't know UI_GET_SYSNAME (patch submitted) */
 	r = ioctl(uinput_fd, UI_GET_SYSNAME(sizeof(sysname)), sysname);
 	if (r < 0) {
 		eprintf("ioctl /dev/uinput UI_GET_SYSNAME(%zu):", sizeof(sysname));
 	} else if ((size_t)r >= sizeof(sysname)) {
+		/* r cannot actually be greater than sizeof(sysname),
+		 * the string is instead truncated and null terminated */
 		eprintf("ioctl /dev/uinput UI_GET_SYSNAME(%zu): buffer too short", sizeof(sysname));
 	} else {
-		sysname[r] = '\0';
+		sysname[r] = '\0'; /* not actually necessary, just a defensive precaution */
 		printf("/sys/devices/virtual/input/%s\n", sysname);
 		fflush(stdout);
         }

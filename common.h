@@ -75,7 +75,6 @@ struct key {
 	size_t pressed_keycodes_off, npressed_keycodes;
 	size_t released_keycodes_off, nreleased_keycodes;
 	enum key_mode mode;
-	uint8_t has_custom_text : 1;
 	uint8_t active : 1;
 };
 
@@ -253,7 +252,7 @@ void event_button_release(xcb_generic_event_t *event);
 /* xrosk.c */
 extern int running;
 extern int hide_keycodes;
-extern int hide_custom_text;
+extern int no_custom_texts;
 extern int start_maximised;
 extern int start_fullscreen;
 extern int start_above;

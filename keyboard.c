@@ -132,7 +132,7 @@ draw_key(struct key *key)
 	xcb_poly_fill_rectangle(connection, window_buffer, fill_gc, (uint32_t)key->nrectangles,
 	                        &conf.displayed_rectangles[key->rectangles_off]);
 
-	if (key->has_custom_text ? hide_custom_text : hide_keycodes)
+	if (hide_keycodes)
 		return;
 
 	i = key->rectangles_off;

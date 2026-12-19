@@ -508,9 +508,9 @@ static int
 parse_string(const char **inputp, size_t *text_off_out)
 {
 	const char *position, *end;
-	char *text;
+	char *text = NULL;
 	uint_least32_t codepoint;
-	size_t i, r, w, n, len, units = 0u, width;
+	size_t i, r, w, n, len, units = 0u, width, off;
 	int ret = 0;
 
 	if (**inputp != '"') {
@@ -534,9 +534,11 @@ parse_string(const char **inputp, size_t *text_off_out)
 	}
 
 	n = (size_t)((*inputp)++ - position);
-	*text_off_out = add_text(position, n);
+	off = add_text(position, n);
 	c.text_len -= n + 1u;
-	text = &c.c.text[*text_off_out];
+	text = &c.c.text[off];
+	if (text_off_out)
+		*text_off_out = off;
 
 	for (r = 0u, w = 0u; r < n;) {
 		if (text[r] != '\\') {
@@ -551,7 +553,8 @@ parse_string(const char **inputp, size_t *text_off_out)
 	}
 	len = w;
 	text[w++] = '\0';
-	c.text_len += w;
+	if (text_off_out)
+		c.text_len += w;
 
 	for (i = 0u; i < len; i += width) {
 		width = libutf8_decode_mem(&text[i], len - i, &codepoint, LIBUTF8_RETURN_INVALID);
@@ -745,17 +748,25 @@ parse_key(const char **inputp, struct key *key_out)
 	skip_whitespace(inputp);
 
 	if (**inputp == '"') {
-		if (!parse_string(inputp, &key_out->text_off))
-			return 0;
-		key_out->has_custom_text = 1u;
-	} else if (key_out->npressed_keycodes == 1u &&
-	           key_out->nreleased_keycodes == 1u &&
-	           key_out->released_keycodes_off == key_out->pressed_keycodes_off) {
-		key_out->text_off = add_text(keycode_text, keycode_len);
+		if (no_custom_texts) {
+			if (!parse_string(inputp, NULL))
+				return 0;
+			goto use_keycode;
+		} else {
+			if (!parse_string(inputp, &key_out->text_off))
+				return 0;
+		}
 	} else {
-		if (c.ellipsis == NONE)
-			c.ellipsis = add_text(STR("..."));
-		key_out->text_off = c.ellipsis;
+	use_keycode:
+		if (key_out->npressed_keycodes == 1u &&
+		    key_out->nreleased_keycodes == 1u &&
+		    key_out->released_keycodes_off == key_out->pressed_keycodes_off) {
+			key_out->text_off = add_text(keycode_text, keycode_len);
+		} else {
+			if (c.ellipsis == NONE)
+				c.ellipsis = add_text(STR("..."));
+			key_out->text_off = c.ellipsis;
+		}
 	}
 	measure_text(&key_out->metrics, &c.c.text[key_out->text_off]);
 

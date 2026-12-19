@@ -7,7 +7,7 @@ USAGE("[-c config-file] [-k arrangement] [-fKmsTt]");
 
 int running = 1;
 int hide_keycodes;
-int hide_custom_text;
+int no_custom_texts;
 int start_maximised;
 int start_fullscreen;
 int start_above;
@@ -66,7 +66,7 @@ main(int argc, char *argv[])
 		start_sticky = 1;
 		break;
 	case 'T':
-		hide_custom_text = 1;
+		no_custom_texts = 1;
 		break;
 	case 't':
 		start_above = 1;

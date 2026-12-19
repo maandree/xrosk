@@ -46,7 +46,8 @@ OPTIONS
 		Start with window in sticky mode.
 
 	-T
-		Do not display custom key texts.
+		Do not display custom key texts; unless -K is
+		also specified display keycode instead.
 
 	-t
 		Start with window in always-on-top mode.
