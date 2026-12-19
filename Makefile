@@ -43,7 +43,8 @@ ARRANGEMENTS =\
 	arrangements/ac-keys\
 	arrangements/al-keys\
 	arrangements/sc-keys\
-	arrangements/multikeys
+	arrangements/multikeys\
+	arrangements/nonkeyboard
 
 COMMON =\
 	common/sticky
