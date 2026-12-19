@@ -24,11 +24,11 @@ alias "iso105-o";
 include "arrangements/iso105-o";
 
 arrangement "ANSI105";
-include "arrangements/iso105";
+include "arrangements/ansi105";
 
 arrangement "ANSI105, ortholinear";
 alias "ansi105-o";
-include "arrangements/iso105-o";
+include "arrangements/ansi105-o";
 
 arrangement "ISO104";
 include "arrangements/iso104";
@@ -38,11 +38,11 @@ alias "iso104-o";
 include "arrangements/iso104-o";
 
 arrangement "ANSI104";
-include "arrangements/iso104";
+include "arrangements/ansi104";
 
 arrangement "ANSI104, ortholinear";
 alias "ansi104-o";
-include "arrangements/iso104-o";
+include "arrangements/ansi104-o";
 
 arrangement "X104";
 include "arrangements/x104";
