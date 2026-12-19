@@ -264,3 +264,8 @@ extern uint16_t keyboard_vendor;
 extern uint16_t keyboard_product;
 extern uint16_t keyboard_version;
 extern const char *keyboard_name;
+extern int has_initial_position;
+extern int16_t initial_x;
+extern int16_t initial_y;
+extern uint16_t initial_width;
+extern uint16_t initial_height;

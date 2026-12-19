@@ -386,9 +386,9 @@ create_main_window(void)
 	};
 	uint32_t wm_hints[9] = {0u};
 	const char wm_class[] = APP_NAME "\0" "xrosk";
-	int16_t initial_x, initial_y;
 
-	initial_position(&initial_x, &initial_y);
+	if (!has_initial_position)
+		initial_position(&initial_x, &initial_y);
 
 	window = xcb_generate_id(connection);
 	xcb_create_window(connection, XCB_COPY_FROM_PARENT, window,
@@ -457,6 +457,10 @@ create_windows(void)
 
 	scale_rectangles(1.0, 0.0, 0.0);
 	calculate_window_geometry();
+	if (initial_width)
+		window_width = initial_width;
+	if (initial_height)
+		window_height = initial_height;
 	arrange_keys();
 	calculate_menu_geometry();
 

@@ -2,8 +2,8 @@ NAME
 	xrosk - Keyboard emulator from X
 
 SYNOPSIS
-	xrosk [-b bus] [-c config-file] [-k arrangement] [-n name]
-	      [-p product] [-V version] [-v vendor] [-fIKmsTt]
+	xrosk [-b bus] [-c config-file] [-g geometry] [-k arrangement]
+	      [-n name] [-p product] [-V version] [-v vendor] [-fIKmsTt]
 
 DESCRIPTION
 	xrosk, or "X raw on-screen keyboard", is a keyboard emulator
@@ -43,6 +43,20 @@ OPTIONS
 
 	-f
 		Use fullscreen mode.
+
+	-g geometry
+		Set the windows's size or position.
+
+		To set both size and position, use a geometry
+		with the format WIDTHxHEIGHT+LEFT+TOP.
+
+		To set size only, use a geometry
+		with the format WIDTHxHEIGHT.
+
+		To set position only, use a geometry
+		with the format +LEFT+TOP.
+
+		For negative values, replace the + with -.
 
 	-I
 		Allow the window to receive keyboard focus.

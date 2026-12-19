@@ -8,6 +8,8 @@ xrosk - Keyboard emulator from X
 .IR bus ]
 [-c
 .IR config-file ]
+[-g
+.IR geometry ]
 [-k
 .IR arrangement ]
 [-n
@@ -99,6 +101,29 @@ if set and non-empty), or if not available,
 .TP
 .B -f
 Use fullscreen mode.
+.TP
+.BR -g \ \fIgeometry\fP
+Set the windows's size or position.
+
+To set both size and position, use a
+.I geometry
+with the format
+.IB width x height + left + top\fR.
+
+To set size only, use a
+.I geometry
+with the format
+.IB width x height\fR.
+
+To set position only, use a
+.I geometry
+with the format
+.BI + left + top\fR.
+
+For negative values, replace the
+.B +
+with
+.BR - .
 .TP
 .B -I
 Allow the window to receive keyboard focus.

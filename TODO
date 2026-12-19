@@ -6,8 +6,6 @@ Document configuration file format.
 
 Add option to put window a panel rather than as a window.
 
-Add option -F, which is like -f but takes which monitor to fullscreen on.
-
 Resolve issues marked "XXX".
 
 Maybe add arrangement groups (nested menus).

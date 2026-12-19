@@ -2,7 +2,7 @@
 #include "common.h"
 #include <poll.h>
 
-USAGE("[-b bus] [-c config-file] [-k arrangement] [-n name] [-p product] [-V version] [-v vendor] [-fIKmsTt]");
+USAGE("[-b bus] [-c config-file] [-g geometry] [-k arrangement] [-n name] [-p product] [-V version] [-v vendor] [-fIKmsTt]");
 
 
 int running = 1;
@@ -18,6 +18,11 @@ uint16_t keyboard_vendor = 0;
 uint16_t keyboard_product = 0;
 uint16_t keyboard_version = 0;
 const char *keyboard_name = "xrosk emulated keyboard";
+int has_initial_position = 0;
+int16_t initial_x;
+int16_t initial_y;
+uint16_t initial_width = 0u;
+uint16_t initial_height = 0u;
 
 
 PURE static uint16_t
@@ -59,19 +64,71 @@ parse_keyboard_bus(const char *value)
 }
 
 
-static uint16_t
-parse_keyboard_id(const char *value)
+static void
+parse_initial_geometry(const char *s)
 {
-	uint_least16_t id;
 	char *end;
-	int base = (value[0u] == '0' && (value[1u] == 'x' || value[1u] == 'X')) ? 16 : 10;
-	if ('0' > *value || *value > '9')
+
+	errno = 0;
+
+	if ('0' > *s || *s > '9')
+		goto position;
+
+	initial_width = libsimple_strtou16(s, &end, 10);
+	if (errno || !initial_width)
+		usage();
+	s = end;
+
+	if (*s++ != 'x')
+		usage();
+	if ('0' > *s || *s > '9')
+		usage();
+
+	initial_height = libsimple_strtou16(s, &end, 10);
+	if (errno || !initial_height)
+		usage();
+	s = end;
+
+	if (!*s)
+		return;
+
+position:
+	if (*s != '+' && *s != '-')
+		usage();
+
+	has_initial_position = 1;
+
+	initial_x = libsimple_strtoi16(s, &end, 10);
+	if (errno)
+		usage();
+	s = end;
+
+	if (*s != '+' && *s != '-')
+		usage();
+
+	initial_y = libsimple_strtoi16(s, &end, 10);
+	if (errno)
+		usage();
+	s = end;
+
+	if (*s)
+		usage();
+}
+
+
+static uint16_t
+parse_keyboard_id(const char *s)
+{
+	uint16_t ret;
+	char *end;
+	int base = (s[0u] == '0' && (s[1u] == 'x' || s[1u] == 'X')) ? 16 : 10;
+	if ('0' > *s || *s > '9')
 		usage();
 	errno = 0;
-	id = strtou16(value, &end, base);
+	ret = libsimple_strtou16(s, &end, base);
 	if (errno || *end)
 		usage();
-	return (uint16_t)id;
+	return ret;
 }
 
 
@@ -116,6 +173,9 @@ main(int argc, char *argv[])
 		break;
 	case 'f':
 		start_fullscreen = 1;
+		break;
+	case 'g':
+		parse_initial_geometry(ARG());
 		break;
 	case 'I':
 		can_have_keyboard_focus = 1;
