@@ -1,18 +1,8 @@
-CRITICAL: holding down super (or other key, depending on the window manager)
-          can put the system in a state where the window can only be moved
-          or resized and the modifier cannot be removed
-
-Document configuration file format.
-
 Add option to put window as a panel rather than as a window.
 
-Resolve issues marked "XXX".
+Add XEmbed support.
 
 There are currently two ways to press a key: normally click and
 sticky press; sticky should have two subtypes: as it is now
 (manual release) and release-on-release, that is, automatically
 release next time a key release is emitted.
-
-Test -m.
-Test -t.
-Test -s.

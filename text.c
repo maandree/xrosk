@@ -188,7 +188,7 @@ measure_text(struct text_metrics *mtx_out, const char *text)
 	xcb_query_text_extents_reply_t *reply;
 	size_t length;
 
-	transcode_text(&text16, &size, &length, text); /* XXX do this when loading the config instead */
+	transcode_text(&text16, &size, &length, text); /* TODO do this when loading the config instead */
 
 	cookie = xcb_query_text_extents(connection, font, (uint32_t)length, text16);
 

@@ -104,5 +104,146 @@ OPTIONS
 OPERANDS
 	None.
 
+STDIN
+	Not used.
+
+STDOUT
+	xrosk outputs a line with the format
+
+		"/sys/devices/virtual/input/%s\n", <sysname>
+
+	any time it creates a virtual device. This also means it
+	removes any previously created device. The printed line
+	is the path to the directory with information about the
+	device. It will contain a file whose filename has the
+	format "event%u". /dev/input will contain a character
+	device with the filename, which can be used to access the
+	virtual input device.
+
+EXTENDED DESCRIPTION
+	The configuration file uses the following file format, where
+	strings are case-insensitive and config is the root element:
+
+		delimiter = "delimiter", ws, string, [ws], ";";
+
+		arrangement_header = "arrangement", ws, string, [ws], ";";
+
+		alias = "alias", ws, string, [ws], ";";
+
+		key = keycode_order, [ws, mode], ws, rectangle, [ws, string], [ws], ";";
+
+		keycode_order = press_order, [ws, "->", ws, release_order];
+
+		press_order | release_order = key_code | key_codes;
+
+		key_code = positive;
+
+		key_codes = "{", [ws], key_code, [more_key_codes], [ws], "}";
+
+		more_key_codes = ws, key_code, [more_key_codes];
+
+		key_mode = "normal" | "sticky" | "on-releae" | "immediate-release";
+
+		led = "led", ws, led_name, ws, rectangle, [ws, string], [ws], ";";
+
+		led_name = "num" | "cap" | "scroll" | "compose" | "kana";
+
+		set = key_mode, [ws, key_code | [ws], key_codes], [[ws], index], [ws], ";";
+
+		scale = "scale", ws, positive_horizontal_and_vertical, [ws], ";";
+
+		padding = "padding", ws, horizontal_and_vertical, [ws], ";";
+
+		margin = "margin", ws, all_edges, [ws], ";";
+
+		h-margin = "h-margin", ws, left_and_right, [ws], ";";
+
+		v-margin = "v-margin", ws, top_and_bottom, [ws], ";";
+
+		kill = "kill", ws, all_edges, [ws], ";";
+
+		h-kill = "h-kill", ws, left_and_right, [ws], ";";
+
+		v-kill = "v-kill", ws, top_and_bottom, [ws], ";";
+
+		colour = "colour", ws, component, ws, colour_value, [ws], ";";
+
+		component = comp_window | comp_menu | comp_key | comp_led;
+
+		comp_window = "window";
+
+		comp_menu = "menu", ws, ("border" | "background" | "foreground");
+
+		comp_key = [key_mode, ws], "key", ws, ("background" | "foreground");
+
+		comp_led = "led", ws, ("background" | "foreground");
+
+		colour_value = greyscale | coloured;
+
+		greyscale = hexadecimal, [hexadecimal];
+
+		coloured = three_hexadecimal, [three_hexadecimal];
+
+		three_hexadecimal = hexadecimal, hexadecimal, hexadecimal;
+
+		include = "include", ws, pathname, [ws], ";";
+
+		pathname = string;
+
+		index = "[", [ws], ("any" | integer), [ws], "]";
+
+		positive_horizontal_and_vertical = positive, [ws, positive];
+
+		horizontal_and_vertical = integer, [ws, integer];
+
+		all_edges = integer;
+
+		left_and_right = integer, [ws, integer];
+
+		top_and_bottom = integer, [ws, integer];
+
+		rectangle = width, "x", height, "+", x, "+", y;
+
+		width | height = positive;
+
+		x | y = integer;
+
+		ws = <ascii whitespace>, [ws];
+
+		integer = "0" | positive;
+
+		positive = one_to_nine, digits;
+
+		one_to_nine = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
+
+		zero_to_nine = "0" | one_to_nine;
+
+		digits = zero_to_nine, [digits];
+
+		hexadecimal = zero_to_nine | "a" | "b" | "c" | "d" | "e" | "f";
+
+		config = [ws], [globals], arrangements;
+
+		globals = (global | include), [ws], [globals];
+
+		arrangements = arrangement, [ws], [arrangements];
+
+		global = delimiter | common;
+
+		arrangement = arrangement_header, setup;
+
+		setup = (property | include), [setup];
+
+		property = alias | key | led | set | scale | padding | common;
+
+		common = margin | h-margin | v-margin | kill | h-kill | v-kill;
+
+	string is a C-style string literal (without support for
+	joining adjacent strings), with where octals are up to
+	3 octal digits, \x have exactly hexadecimal 2 digits, and
+	\u outputs a Unicode codepoint and takes exactly 4 hexadecimal
+	digits, and \U outputs a Unicode codepoint and takes exactly
+	6 hexadecimal digits.
+
 SEE ALSO
 	None.

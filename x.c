@@ -22,6 +22,8 @@
 	D X(_NET_WM_STATE_MAXIMIZED_VERT)\
 	D X(_NET_WM_STATE_STICKY)\
 	D X(_NET_WM_DESKTOP)\
+	D X(_NET_WM_PID)\
+	D X(_NET_WM_CLIENT_MACHINE)\
 	D X(UTF8_STRING)
 
 
@@ -402,6 +404,7 @@ create_main_window(void)
 	};
 	uint32_t wm_hints[9] = {0u};
 	const char wm_class[] = APP_NAME "\0" "xrosk";
+	char hostname[128];
 
 	if (!has_initial_position)
 		initial_position(&initial_x, &initial_y);
@@ -415,6 +418,9 @@ create_main_window(void)
 	                  XCB_CW_EVENT_MASK,
 	                  window_values);
 
+	gethostname(hostname, sizeof(hostname));
+	hostname[sizeof(hostname) - 1u] = '\0';
+
 	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, XCB_ATOM_WM_NAME,
 	                    XCB_ATOM_STRING, 8u, (uint32_t)STRLEN(APP_TITLE), APP_TITLE);
 	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, XCB_ATOM_WM_ICON_NAME,
@@ -423,8 +429,12 @@ create_main_window(void)
 	                    atoms.UTF8_STRING, 8u, (uint32_t)STRLEN(APP_TITLE), APP_TITLE);
 	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms._NET_WM_ICON_NAME,
 	                    atoms.UTF8_STRING, 8u, (uint32_t)STRLEN(APP_ICON_NAME), APP_ICON_NAME);
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms._NET_WM_CLIENT_MACHINE,
+	                    atoms.UTF8_STRING, 8u, (uint32_t)strlen(hostname), hostname);
 	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms.WM_CLASS,
 	                    XCB_ATOM_STRING, 8u, (uint32_t)ELEMSOF(wm_class), wm_class);
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms._NET_WM_PID,
+	                    XCB_ATOM_CARDINAL, 32u, 1u, &(uint32_t){(uint32_t)getpid()});
 
 	wm_hints[0] = 1u << 0; /* InputHint */
 	wm_hints[1] = (uint32_t)can_have_keyboard_focus;

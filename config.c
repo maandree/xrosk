@@ -5,6 +5,9 @@
 #define TEST_KEYWORD(HAVE, WANT)\
 	(!strncasecmp(HAVE, WANT, STRLEN(WANT)) &&\
 	 (isspace(((const unsigned char *)(HAVE))[STRLEN(WANT)]) ||\
+	  (HAVE)[STRLEN(WANT)] == '[' || (HAVE)[STRLEN(WANT)] == ']' ||\
+	  (HAVE)[STRLEN(WANT)] == '{' || (HAVE)[STRLEN(WANT)] == '}' ||\
+	  (HAVE)[STRLEN(WANT)] == '(' || (HAVE)[STRLEN(WANT)] == ')' ||	\
 	  (HAVE)[STRLEN(WANT)] == ';' || !(HAVE)[STRLEN(WANT)]))
 
 #define TRY_CONSUME_KEYWORD(HAVE, WANT)\
@@ -121,11 +124,33 @@ struct configurations conf;
 static size_t
 get_column(const char *position, const char *line_beginning)
 {
+	size_t len, off, col, n;
+	uint_least32_t cp;
+	int width;
+
 	if (!position || !line_beginning)
 		return 0u;
 
-	/* XXX do proper column counting, not byte counting */
-	return (size_t)(position - line_beginning);
+	len = (size_t)(position - line_beginning);
+	off = 0u;
+	col = 0u;
+
+	while (off < len) {
+		n = libutf8_decode_mem(&line_beginning[off], len - off, &cp, LIBUTF8_RETURN_INVALID);
+		if (n > len - off)
+			break;
+		if (!n) {
+			off += 1u;
+			col += 1u;
+			continue;
+		}
+		off += n;
+		width = wcwidth((wchar_t)cp);
+		if (width > 0)
+			col += (size_t)width;
+	}
+
+	return col;
 }
 
 

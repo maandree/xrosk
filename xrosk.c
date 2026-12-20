@@ -1,6 +1,5 @@
 /* See LICENSE file for copyright and license details. */
 #include "common.h"
-#include <poll.h>
 
 USAGE("[-b bus] [-c config-file] [-g geometry] [-k arrangement] [-n name] [-p product] [-V version] [-v vendor] [-fIKmsTt]");
 
@@ -218,6 +217,8 @@ main(int argc, char *argv[])
 
 	if (argc)
 		usage();
+
+	setlocale(LC_CTYPE, "C.UTF-8");
 
 	if (signal(SIGCHLD, SIG_IGN) == SIG_ERR)
 		eprintf("signal SIGCHLD SIG_IGN:");

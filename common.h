@@ -1,5 +1,6 @@
 /* See LICENSE file for copyright and license details. */
 #include <linux/uinput.h>
+#include <locale.h>
 #include <libsimple.h>
 #include <libsimple-arg.h>
 #include <libutf8.h>

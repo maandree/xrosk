@@ -176,5 +176,510 @@ The value may be decimal or hexadecimal with a
 .SH OPERANDS
 None.
 
+.SH STDIN
+Not used.
+
+.SH STDOUT
+.B xrosk
+outputs a line with the format
+.RS
+.nf
+
+\(dq\fB/sys/devices/virtual/input/%s\en\fP\(dq, <\fIsysname\fP>
+
+.fi
+.RE
+any time it creates a virtual device. This also means it
+removes any previously created device. The printed line
+is the path to the directory with information about the
+device. It will contain a file whose filename has the
+format
+.RB \(dq event%u \(dq.
+.I /dev/input
+will contain a character device with the filename, which
+can be used to access the virtual input device.
+
+.SH EXTENDED DESCRIPTION
+The configuration file uses the following file format, where
+strings are case-insensitive and
+.I config
+is the root element:
+.PP
+.RS
+.I delimiter
+=
+.RB \(dq delimiter \(dq,
+.IR ws ,
+.IR string ,
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I arrangement_header
+=
+.RB \(dq arrangement \(dq,
+.IR ws ,
+.IR string ,
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I alias
+=
+.RB \(dq alias \(dq,
+.IR ws ,
+.IR string ,
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I key
+=
+.IR keycode_order ,
+.RI [ ws ,
+.IR mode ],
+.IR ws ,
+.IR rectangle ,
+.RI [ ws ,
+.IR string ],
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I keycode_order
+=
+.IR press_order ,
+.RI [ ws ,
+.RB \(dq -> \(dq,
+.IR ws ,
+.IR release_order ];
+
+.I press_order
+|
+.I release_order
+=
+.I key_code
+|
+.IR key_codes ;
+
+.I key_code
+=
+.IR positive ;
+
+.I key_codes
+=
+.RB \(dq { \(dq,
+.RI [ ws ],
+.IR key_code ,
+.RI [ more_key_codes ],
+.RI [ ws ],
+.RB \(dq } \(dq;
+
+.I more_key_codes
+=
+.IR ws ,
+.IR key_code ,
+.RI [ more_key_codes ];
+
+.I key_mode
+=
+.RB \(dq normal \(dq
+|
+.RB \(dq sticky \(dq
+|
+.RB \(dq on-release \(dq
+|
+.RB \(dq immediate-release \(dq;
+
+.I led
+=
+.RB \(dq led \(dq,
+.IR ws ,
+.IR led_name ,
+.IR ws ,
+.IR rectangle ,
+.RI [ ws ,
+.IR string ],
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I led_name
+=
+.RB \(dq num \(dq
+|
+.RB \(dq cap \(dq
+|
+.RB \(dq scroll \(dq
+|
+.RB \(dq compose \(dq
+|
+.RB \(dq kana \(dq;
+
+.I set
+=
+.IR key_mode ,
+.RI [ ws ,
+.I key_code
+|
+.RI [ ws ],
+.IR key_codes ],
+.RI [[ ws ],
+.IR index ],
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I scale
+=
+.RB \(dq scale \(dq,
+.IR ws ,
+.IR positive_horizontal_and_vertical ,
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I padding
+=
+.RB \(dq padding \(dq,
+.IR ws ,
+.IR horizontal_and_vertical ,
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I margin
+=
+.RB \(dq margin \(dq,
+.IR ws ,
+.IR all_edges ,
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I h-margin
+=
+.RB \(dq h-margin \(dq,
+.IR ws ,
+.IR left_and_right ,
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I v-margin
+=
+.RB \(dq v-margin \(dq,
+.IR ws ,
+.IR top_and_bottom ,
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I kill
+=
+.RB \(dq kill \(dq,
+.IR ws ,
+.IR all_edges ,
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I h-kill
+=
+.RB \(dq h-kill \(dq,
+.IR ws ,
+.IR left_and_right ,
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I v-kill
+=
+.RB \(dq v-kill \(dq,
+.IR ws ,
+.IR top_and_bottom ,
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I colour
+=
+.RB \(dq colour \(dq,
+.IR ws ,
+.IR component ,
+.IR ws ,
+.IR colour_value ,
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I component
+=
+.I comp_window
+|
+.I comp_menu
+|
+.I comp_key
+|
+.IR comp_led ;
+
+.I comp_window
+=
+.RB \(dq window \(dq;
+
+.I comp_menu
+=
+.RB \(dq menu \(dq,
+ws,
+.RB (\(dq border \(dq
+|
+.RB \(dq background \(dq
+|
+.RB \(dq foreground \(dq)
+
+
+.I comp_key
+=
+.RI [ key_mode ,
+.IR ws ],
+.RB \(dq key \(dq,
+.IR ws ,
+.RB (\(dq background \(dq
+|
+.RB \(dq foreground \(dq)
+
+
+.I comp_led
+=
+.RB \(dq led \(dq,
+ws,
+.RB (\(dq background \(dq
+|
+.RB \(dq foreground \(dq)
+
+.I colour_value
+=
+.I greyscale
+|
+.IR coloured ;
+
+.I greyscale
+=
+.IR hexadecimal ,
+.RI [ hexadecimal ];
+
+.I coloured
+=
+.IR three_hexadecimal ,
+.RI [ three_hexadecimal ];
+
+.I three_hexadecimal
+=
+.IR hexadecimal ,
+.IR hexadecimal ,
+.IR hexadecimal ;
+
+.I include
+=
+.RB \(dq include \(dq,
+.IR ws ,
+.IR pathname ,
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
+.I pathname
+=
+.IR string ;
+
+.I index
+=
+.RB \(dq [ \(dq,
+.RI [ ws ]
+.RB (\(dq any \(dq
+|
+.IR integer ),
+.RI [ ws ],
+.RB \(dq ] \(dq;
+
+.I positive_horizontal_and_vertical
+=
+.IR positive ,
+.RI [ ws ,
+.IR positive ];
+
+.I horizontal_and_vertical
+=
+.IR integer ,
+.RI [ ws ,
+.IR integer ];
+
+.I all_edges
+=
+.IR integer ;
+
+.I left_and_right
+=
+.IR integer ,
+.RI [ ws ,
+.IR integer ];
+
+.I top_and_bottom
+=
+.IR integer ,
+.RI [ ws ,
+.IR integer ];
+
+.I rectangle
+=
+.IR width ,
+.RB \(dq x \(dq,
+.IR height ,
+.RB \(dq + \(dq,
+.IR x ,
+.RB \(dq + \(dq,
+.IR y ;
+
+.I width
+|
+.I height
+=
+.IR positive ;
+
+.I x
+|
+.I y
+=
+.IR integer ;
+
+.I ws
+=
+<ASCII whitespace>,
+.RI [ ws ];
+
+.I integer
+=
+.RB \(dq 0 \(dq
+|
+.IR positive ;
+
+.I positive
+=
+.IR one_to_nine ,
+.IR digits ;
+
+.I one_to_nine
+=
+.RB \(dq 1 \(dq
+|
+.RB \(dq 2 \(dq
+|
+.RB \(dq 3 \(dq
+|
+.RB \(dq 4 \(dq
+|
+.RB \(dq 5 \(dq
+|
+.RB \(dq 6 \(dq
+|
+.RB \(dq 7 \(dq
+|
+.RB \(dq 8 \(dq
+|
+.RB \(dq 9 \(dq;
+
+.I zero_to_nine
+=
+.RB \(dq 0 \(dq
+|
+.IR one_to_nine ;
+
+.I digits
+=
+.IR zero_to_nine,
+.RI [ digits ];
+
+.I hexadecimal
+=
+.I zero_to_nine
+|
+.RB \(dq a \(dq
+|
+.RB \(dq b \(dq
+|
+.RB \(dq c \(dq
+|
+.RB \(dq d \(dq
+|
+.RB \(dq e \(dq
+|
+.RB \(dq f \(dq;
+
+.I config
+=
+.RI [ ws ],
+.RI [ globals ],
+.IR arrangements ;
+
+.I globals
+=
+.RI ( global
+|
+.IR include ),
+.RI [ ws ],
+.RI [ globals ];
+
+.I arrangements
+=
+.IR arrangement ,
+.RI [ ws ],
+.RI [ arrangements ];
+
+.I global
+=
+.I delimiter
+|
+.IR common ;
+
+.I arrangement
+=
+.IR arrangement_header ,
+.IR setup ;
+
+.I setup
+=
+.RI ( property
+|
+.IR include ),
+.RI [ setup ];
+
+.I property
+=
+.I alias
+|
+.I key
+|
+.I led
+|
+.I set
+|
+.I scale
+|
+.I padding
+|
+.IR common ;
+
+.I common
+=
+.I margin
+|
+.I h-margin
+|
+.I v-margin
+|
+.I kill
+|
+.I h-kill
+|
+.IR v-kill ;
+.RE
+.PP
+.I string
+is a C-style string literal (without support for
+joining adjacent strings), with where octals are up to
+3 octal digits,
+.B \ex
+have exactly hexadecimal 2 digits, and
+.B \eu
+outputs a Unicode codepoint and takes exactly 4 hexadecimal
+digits, and
+.B \eU
+outputs a Unicode codepoint and takes exactly
+6 hexadecimal digits.
+
 .SH SEE ALSO
 None.
