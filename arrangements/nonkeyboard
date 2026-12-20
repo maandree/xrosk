@@ -1,118 +1,130 @@
 scale 48;
 
 # BTN_GAMEPAD
-310 2x1+0+0 "L Trigger 1";
-312 2x1+0+1 "L Trigger 2";
-317 2x1+1+7 "L Thumb";
-314 1x1+0+3 "Select";
-316 1x1+2+3 "Mode";
-315 1x1+1+4 "Start";
-311 2x1+5+0 "R Trigger 1";
-313 2x1+5+1 "R Trigger 2";
-309 1x1+4+5 "Z";
-308 1x1+5+4 "Y"; # West
-307 1x1+6+3 "X"; # North
-304 1x1+6+5 "A"; # South
-305 1x1+7+4 "B"; # East
-306 1x1+8+3 "C";
-318 2x1+4+7 "R Thumb";
+310 2x1+2+0 "L Trigger 1";
+312 2x1+2+1 "L Trigger 2";
+317 2x1+3+7 "L Thumb";
+314 1x1+4+2 "Select";
+316 1x1+5+3 "Mode";
+315 1x1+6+2 "Start";
+311 2x1+7+0 "R Trigger 1";
+313 2x1+7+1 "R Trigger 2";
+309 1x1+6+5 "Z";
+308 1x1+7+4 "Y"; # West
+307 1x1+8+3 "X"; # North
+304 1x1+8+5 "A"; # South
+305 1x1+9+4 "B"; # East
+306 1x1+10+3 "C";
+318 2x1+6+7 "R Thumb";
 
 # BTN_JOYSTICK
-291 2x1+10+0 "Top 1";
-292 2x1+12+0 "Top 2";
-289 2x1+10+1 "Thumb 1";
-290 2x1+12+1 "Thumb 2";
-288 2x1+10+2 "Trigger";
-293 2x1+12+2 "Pinkie";
-294 2x1+10+3 "Base 1";
-295 2x1+12+3 "Base 2";
-296 2x1+10+4 "Base 3";
-297 2x1+12+4 "Base 4";
-298 2x1+10+5 "Base 5";
-299 2x1+12+5 "Base 6";
+291 2x1+12+0 "Top 1";
+292 2x1+14+0 "Top 2";
+289 2x1+12+1 "Thumb 1";
+290 2x1+14+1 "Thumb 2";
+288 2x1+12+2 "Trigger";
+293 2x1+14+2 "Pinkie";
+294 2x1+12+3 "Base 1";
+295 2x1+14+3 "Base 2";
+296 2x1+12+4 "Base 3";
+297 2x1+14+4 "Base 4";
+298 2x1+12+5 "Base 5";
+299 2x1+14+5 "Base 6";
 
 # BTN_WHEEL
-336 2x1+10+7 "Gear down";
-337 2x1+12+7 "Gear up";
+336 2x1+12+7 "Gear down";
+337 2x1+14+7 "Gear up";
 
 # BTN_TRIGGER_HAPPY
-704 3x1+15+0 "Trigger Happy 1";
-705 3x1+15+1 "Trigger Happy 2";
-706 3x1+15+2 "Trigger Happy 3";
-707 3x1+15+3 "Trigger Happy 4";
-708 3x1+15+4 "Trigger Happy 5";
-709 3x1+15+5 "Trigger Happy 6";
-710 3x1+15+6 "Trigger Happy 7";
-711 3x1+15+7 "Trigger Happy 8";
-712 3x1+15+8 "Trigger Happy 9";
-713 3x1+15+9 "Trigger Happy 10";
-714 3x1+18+0 "Trigger Happy 11";
-715 3x1+18+1 "Trigger Happy 12";
-716 3x1+18+2 "Trigger Happy 13";
-717 3x1+18+3 "Trigger Happy 14";
-718 3x1+18+4 "Trigger Happy 15";
-719 3x1+18+5 "Trigger Happy 16";
-720 3x1+18+6 "Trigger Happy 17";
-721 3x1+18+7 "Trigger Happy 18";
-722 3x1+18+8 "Trigger Happy 19";
-723 3x1+18+9 "Trigger Happy 20";
-724 3x1+21+0 "Trigger Happy 21";
-725 3x1+21+1 "Trigger Happy 22";
-726 3x1+21+2 "Trigger Happy 23";
-727 3x1+21+3 "Trigger Happy 24";
-728 3x1+21+4 "Trigger Happy 25";
-729 3x1+21+5 "Trigger Happy 26";
-730 3x1+21+6 "Trigger Happy 27";
-731 3x1+21+7 "Trigger Happy 28";
-732 3x1+21+8 "Trigger Happy 29";
-733 3x1+21+9 "Trigger Happy 30";
-734 3x1+24+0 "Trigger Happy 31";
-735 3x1+24+1 "Trigger Happy 32";
-736 3x1+24+2 "Trigger Happy 33";
-737 3x1+24+3 "Trigger Happy 34";
-738 3x1+24+4 "Trigger Happy 35";
-739 3x1+24+5 "Trigger Happy 36";
-740 3x1+24+6 "Trigger Happy 37";
-741 3x1+24+7 "Trigger Happy 38";
-742 3x1+24+8 "Trigger Happy 39";
-743 3x1+24+9 "Trigger Happy 40";
+704 3x1+17+0 "Trigger Happy 1";
+705 3x1+17+1 "Trigger Happy 2";
+706 3x1+17+2 "Trigger Happy 3";
+707 3x1+17+3 "Trigger Happy 4";
+708 3x1+17+4 "Trigger Happy 5";
+709 3x1+17+5 "Trigger Happy 6";
+710 3x1+17+6 "Trigger Happy 7";
+711 3x1+17+7 "Trigger Happy 8";
+712 3x1+17+8 "Trigger Happy 9";
+713 3x1+17+9 "Trigger Happy 10";
+714 3x1+20+0 "Trigger Happy 11";
+715 3x1+20+1 "Trigger Happy 12";
+716 3x1+20+2 "Trigger Happy 13";
+717 3x1+20+3 "Trigger Happy 14";
+718 3x1+20+4 "Trigger Happy 15";
+719 3x1+20+5 "Trigger Happy 16";
+720 3x1+20+6 "Trigger Happy 17";
+721 3x1+20+7 "Trigger Happy 18";
+722 3x1+20+8 "Trigger Happy 19";
+723 3x1+20+9 "Trigger Happy 20";
+724 3x1+23+0 "Trigger Happy 21";
+725 3x1+23+1 "Trigger Happy 22";
+726 3x1+23+2 "Trigger Happy 23";
+727 3x1+23+3 "Trigger Happy 24";
+728 3x1+23+4 "Trigger Happy 25";
+729 3x1+23+5 "Trigger Happy 26";
+730 3x1+23+6 "Trigger Happy 27";
+731 3x1+23+7 "Trigger Happy 28";
+732 3x1+23+8 "Trigger Happy 29";
+733 3x1+23+9 "Trigger Happy 30";
+734 3x1+26+0 "Trigger Happy 31";
+735 3x1+26+1 "Trigger Happy 32";
+736 3x1+26+2 "Trigger Happy 33";
+737 3x1+26+3 "Trigger Happy 34";
+738 3x1+26+4 "Trigger Happy 35";
+739 3x1+26+5 "Trigger Happy 36";
+740 3x1+26+6 "Trigger Happy 37";
+741 3x1+26+7 "Trigger Happy 38";
+742 3x1+26+8 "Trigger Happy 39";
+743 3x1+26+9 "Trigger Happy 40";
 
 # BTN_MISC
-256 1x1+4+9 "Misc 0";
-257 1x1+5+9 "Misc 1";
-258 1x1+6+9 "Misc 2";
-259 1x1+7+9 "Misc 3";
-260 1x1+8+9 "Misc 4";
-261 1x1+9+9 "Misc 5";
-262 1x1+10+9 "Misc 6";
-263 1x1+11+9 "Misc 7";
-264 1x1+12+9 "Misc 8";
-265 1x1+13+9 "Misc 9";
+256 1x1+6+9 "Misc 0";
+257 1x1+7+9 "Misc 1";
+258 1x1+8+9 "Misc 2";
+259 1x1+9+9 "Misc 3";
+260 1x1+10+9 "Misc 4";
+261 1x1+11+9 "Misc 5";
+262 1x1+12+9 "Misc 6";
+263 1x1+13+9 "Misc 7";
+264 1x1+14+9 "Misc 8";
+265 1x1+15+9 "Misc 9";
 
 # BTN_DIGI
-320 1x1+28+0 "Pen";
-321 1x1+28+1 "Rubber";
-322 1x1+28+2 "Brush";
-323 1x1+28+3 "Pencil";
-325 1x1+29+0 "Finger";
-326 1x1+29+1 "Mouse";
-327 1x1+29+2 "Lens";
-330 1x1+29+3 "Touch";
-324 2x1+30+0 "Airbrush";
-331 2x1+30+1 "Stylus 1";
-332 2x1+30+2 "Stylus 2";
-329 2x1+30+3 "Stylus 3";
-333 2x1+28+4 "Doubletap";
-334 2x1+30+4 "Tripletap";
-335 2x1+28+5 "Quadtap";
-328 2x1+30+5 "Quinttap";
+320 1x1+30+0 "Pen";
+321 1x1+30+1 "Rubber";
+322 1x1+30+2 "Brush";
+323 1x1+30+3 "Pencil";
+325 1x1+31+0 "Finger";
+326 1x1+31+1 "Mouse";
+327 1x1+31+2 "Lens";
+330 1x1+31+3 "Touch";
+324 2x1+32+0 "Airbrush";
+331 2x1+32+1 "Stylus 1";
+332 2x1+32+2 "Stylus 2";
+329 2x1+32+3 "Stylus 3";
+333 2x1+30+4 "Doubletap";
+334 2x1+32+4 "Tripletap";
+335 2x1+30+5 "Quadtap";
+328 2x1+32+5 "Quinttap";
 
 # BTN_MOUSE
-277 2x1+28+8 "Forward";
-272 1x1+30+8 "Left";
-274 1x1+31+8 "Middle";
-273 1x1+32+8 "Right";
-278 2x1+28+9 "Backward";
-275 1x1+30+9 "Side";
-276 1x1+31+9 "Extra";
-279 1x1+32+9 "Task";
+277 2x1+30+8 "Forward";
+272 1x1+32+8 "Left";
+274 1x1+33+8 "Middle";
+273 1x1+34+8 "Right";
+278 2x1+30+9 "Backward";
+275 1x1+32+9 "Side";
+276 1x1+33+9 "Extra";
+279 1x1+34+9 "Task";
+
+# Uncategorised
+544 1x1+2+3 "DUp";
+545 1x1+2+5 "DDown";
+546 1x1+1+4 "DLeft";
+547 1x1+3+4 "DRight";
+
+# Uncategorised
+548 2x1+0+6 "Grip L1";
+550 2x1+0+7 "Grip L2";
+549 2x1+9+6 "Grip R1";
+551 2x1+9+7 "Grip R2";
