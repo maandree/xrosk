@@ -79,8 +79,8 @@ install: xrosk
 
 uninstall:
 	-rm -f -- "$(DESTDIR)$(PREFIX)/bin/xrosk"
-	-cd -- "$(DESTDIR)$(PREFIX)/share/xrosk" && rm -f -- "$(ARRANGEMENTS)"
-	-cd -- "$(DESTDIR)$(PREFIX)/share/xrosk" && rm -f -- "$(COMMON)"
+	-cd -- "$(DESTDIR)$(PREFIX)/share/xrosk" && rm -f -- $(ARRANGEMENTS)
+	-cd -- "$(DESTDIR)$(PREFIX)/share/xrosk" && rm -f -- $(COMMON)
 	-rm -f -- "$(DESTDIR)$(PREFIX)/share/xrosk/config"
 	-rm -f -- "$(DESTDIR)$(PREFIX)/share/applications/xrosk.desktop"
 	-rm -f -- "$(DESTDIR)$(MANPREFIX)/man1/xrosk.1"
