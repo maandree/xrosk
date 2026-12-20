@@ -245,5 +245,7 @@ EXTENDED DESCRIPTION
 	digits, and \U outputs a Unicode codepoint and takes exactly
 	6 hexadecimal digits.
 
+	"#" starts a comment that ends at the end of the line.
+
 SEE ALSO
 	None.
