@@ -76,17 +76,12 @@ present_window(void)
 void
 draw_window(void)
 {
-	struct key *keys = &conf.keys[arrangement->keys_off];
-	struct led *leds = &conf.leds[arrangement->leds_off];
 	xcb_rectangle_t background = {0, 0, window_width, window_height};
-	size_t i;
 
 	xcb_change_gc(connection, fill_gc, XCB_GC_FOREGROUND, &conf.window_background);
 	xcb_poly_fill_rectangle(connection, window_buffer, fill_gc, 1u, &background);
-	for (i = 0; i < arrangement->nkeys; i++)
-		draw_key(&keys[i]);
-	for (i = 0; i < arrangement->nleds; i++)
-		draw_led(&leds[i]);
+	draw_all_keys();
+	draw_all_leds();
 	present_window();
 }
 

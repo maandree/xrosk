@@ -11,6 +11,6 @@ GCC_SANITIZE    = -O1 $(COMMON_SANITIZE)
 
 CPPFLAGS = -D_DEFAULT_SOURCE -D_BSD_SOURCE -D_XOPEN_SOURCE=700 -D_GNU_SOURCE -D'PREFIX="$(PREFIX)"'
 CFLAGS   = $(SANITIZE)
-LDFLAGS  = $(SANITIZE) -lxcb -lxcb-dbe -lxcb-randr -lsimple -lutf8
+LDFLAGS  = $(SANITIZE) -lxcb -lxcb-dbe -lxcb-randr -lxcb-xinput -lxcb-xkb -lxkbcommon -lxkbcommon-x11 -lsimple -lutf8
 
 G = -g

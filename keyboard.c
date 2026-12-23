@@ -5,6 +5,9 @@
 #define MIN_TIMEGAP_NSEC (ONE_SECOND_NSEC / 20L)
 
 
+static struct xlayout layout;
+static uint32_t active_mods;
+
 struct arrangement *arrangement;
 size_t kbd_hover = NONE;
 
@@ -33,25 +36,36 @@ key_contains(const struct key *key, int16_t x, int16_t y)
 }
 
 
+static int
+compare_keycodes(const uint16_t *a, const uint16_t *b, size_t n)
+{
+	size_t i;
+	for (i = 0u; i < n; i++)
+		if (a[i] != b[i])
+			goto diff;
+	return 0;
+
+diff:
+	return a[i] < b[i] ? -1 : +1;
+}
+
+
 int
 key_order_compare(const struct key *a, const struct configurations *a_config,
                   const struct key *b, const struct configurations *b_config)
 {
 	int r;
 
-	if (a->npressed_keycodes < b->npressed_keycodes) return -1;
-	if (a->npressed_keycodes > b->npressed_keycodes) return +1;
-	r = memcmp(&a_config->keycodes[a->pressed_keycodes_off],
-	           &b_config->keycodes[b->pressed_keycodes_off],
-	           a->npressed_keycodes * sizeof(*a_config->keycodes));
+	if (a->nkeycodes < b->nkeycodes) return -1;
+	if (a->nkeycodes > b->nkeycodes) return +1;
+
+	r = compare_keycodes(&a_config->keycodes[a->pressed_keycodes_off],
+	                     &b_config->keycodes[b->pressed_keycodes_off], a->nkeycodes);
 	if (r)
 		return r;
 
-	if (a->nreleased_keycodes < b->nreleased_keycodes) return -1;
-	if (a->nreleased_keycodes > b->nreleased_keycodes) return +1;
-	r = memcmp(&a_config->keycodes[a->released_keycodes_off],
-	           &b_config->keycodes[b->released_keycodes_off],
-	           a->nreleased_keycodes * sizeof(*a_config->keycodes));
+	r = compare_keycodes(&a_config->keycodes[a->released_keycodes_off],
+	                     &b_config->keycodes[b->released_keycodes_off], a->nkeycodes);
 	return r;
 }
 
@@ -94,8 +108,8 @@ transfer_key_states(struct configurations *new_config, size_t arrangement_index)
 }
 
 
-void
-draw_key(struct key *key)
+static void
+draw_key_with_text(struct key *key, const char *text_opt, const struct text_metrics *metrics)
 {
 	static struct timespec last_activate_time;
 
@@ -132,7 +146,7 @@ draw_key(struct key *key)
 	xcb_poly_fill_rectangle(connection, window_buffer, fill_gc, (uint32_t)key->nrectangles,
 	                        &conf.displayed_rectangles[key->rectangles_off]);
 
-	if (hide_keycodes)
+	if (!text_opt)
 		return;
 
 	i = key->rectangles_off;
@@ -147,7 +161,135 @@ draw_key(struct key *key)
 	w = (uint16_t)(w - arrangement->geometry.kill_left - arrangement->geometry.kill_right);
 	h = (uint16_t)(h - arrangement->geometry.kill_top - arrangement->geometry.kill_bottom);
 
-	draw_text(window_buffer, x, y, w, h, &conf.text[key->text_off], &key->metrics, text_colour, key_colour, 1, 0);
+	draw_text(window_buffer, x, y, w, h, text_opt, metrics, text_colour, key_colour, 1, 0);
+}
+
+
+static void
+draw_key_level(struct key *key, size_t layout_index, size_t level)
+{
+	const struct xlayout_level *lvl = &layout.levels[layout.keys_levels_off[layout_index] + level];
+
+	if (lvl->n > 1u) {
+		static int measured = 0;
+		static struct text_metrics mtx;
+		if (!measured) {
+			measured = 1;
+			measure_text(&mtx, "...");
+		}
+		draw_key_with_text(key, "...", &mtx);
+
+	} else if (lvl->n == 0u) {
+		static int measured = 0;
+		static struct text_metrics mtx;
+		if (!measured) {
+			measured = 1;
+			measure_text(&mtx, "NoSymbol");
+		}
+		draw_key_with_text(key, "NoSymbol", &mtx);
+
+	} else {
+		const struct measured_text *text = get_keysym_text(layout.values[lvl->off]);
+		draw_key_with_text(key, text->text, &text->metrics);
+	}
+}
+
+
+
+static int
+is_u32_in_array(const uint32_t *array, size_t n, uint32_t value)
+{
+	size_t i;
+	for (i = 0u; i < n; i++)
+		if (array[i] == value)
+			return 1;
+	return 0;
+}
+
+
+static size_t
+find_level(size_t key, uint32_t mods)
+{
+	size_t i, n, off;
+
+	mods &= layout.keytypes[layout.keys_keytype[key]].modifiers;
+	off = layout.keytypes[layout.keys_keytype[key]].levels_off;
+	n = layout.keytypes[layout.keys_keytype[key]].nlevels;
+
+	for (i = 0u; i < n; i++)
+		if (is_u32_in_array(&layout.values[layout.levels[off + i].off], layout.levels[off + i].n, mods))
+			return i;
+
+	return 0u;
+}
+
+
+void
+draw_key(struct key *key)
+{
+	size_t i;
+	uint8_t keycode;
+
+	if (!display_x_layout) {
+	no_x_layout:
+		draw_key_with_text(key, hide_keycodes ? NULL : &conf.text[key->text_off], &key->metrics);
+		return;
+	}
+
+	if (key->nkeycodes != 1u)
+		goto no_x_layout;
+	if (conf.keycodes[key->pressed_keycodes_off] > UINT8_MAX)
+		goto no_x_layout;
+	keycode = (uint8_t)conf.keycodes[key->pressed_keycodes_off];
+
+	i = 0u;
+	while (i < layout.nkeys && layout.keys_keycode[i] < keycode)
+		i++;
+	if (i == layout.nkeys)
+		goto no_x_layout;
+	if (layout.keys_keycode[i] != keycode)
+		goto no_x_layout;
+
+	draw_key_level(key, i, find_level(i, active_mods));
+}
+
+
+void
+draw_all_keys(void)
+{
+	struct key *keys = &conf.keys[arrangement->keys_off];
+	uint8_t keycode = 0u;
+	size_t i, j;
+
+	if (!display_x_layout) {
+		for (i = 0u; i < arrangement->nkeys; i++)
+		no_x_layout_loop:
+			draw_key_with_text(&keys[i], hide_keycodes ? NULL : &conf.text[keys[i].text_off], &keys[i].metrics);
+		return;
+	}
+
+	for (i = 0u, j = 0u; i < arrangement->nkeys; i++) {
+		if (keys[i].nkeycodes != 1u)
+			goto no_x_layout;
+		if (conf.keycodes[keys[i].pressed_keycodes_off] > UINT8_MAX)
+			goto no_x_layout_loop;
+		if ((uint8_t)conf.keycodes[keys[i].pressed_keycodes_off] < keycode)
+			abort();
+		keycode = (uint8_t)conf.keycodes[keys[i].pressed_keycodes_off];
+
+		while (j < layout.nkeys && layout.keys_keycode[j] < keycode)
+			j++;
+		if (j == layout.nkeys)
+			goto no_x_layout_loop;
+		if (layout.keys_keycode[j] > keycode)
+			goto no_x_layout;
+
+		draw_key_level(&keys[i], j, find_level(j, active_mods));
+		continue;
+
+	no_x_layout:
+		draw_key_with_text(&keys[i], hide_keycodes ? NULL : &conf.text[keys[i].text_off], &keys[i].metrics);
+	}
 }
 
 
@@ -177,6 +319,17 @@ draw_led(struct led *led)
 	h = (uint16_t)(h - arrangement->geometry.kill_top - arrangement->geometry.kill_bottom);
 
 	draw_text(window_buffer, x, y, w, h, &conf.text[led->text_off], &led->metrics, text_colour, led_colour, 1, 0);
+}
+
+
+void
+draw_all_leds(void)
+{
+	struct led *leds = &conf.leds[arrangement->leds_off];
+	size_t i;
+
+	for (i = 0u; i < arrangement->nleds; i++)
+		draw_led(&leds[i]);
 }
 
 
@@ -260,4 +413,49 @@ keyboard_release(int primary)
 	if (kbd_hover != NONE && keys[kbd_hover].active)
 		if (keys[kbd_hover].mode != (primary ? STICKY : NORMAL))
 			toggle_key(&keys[kbd_hover]);
+}
+
+
+void
+layout_changed(struct xlayout *move_maybe_new_layout, uint32_t new_mods)
+{
+	struct key *keys = &conf.keys[arrangement->keys_off];
+	size_t i, j, old_level, new_level;
+	uint8_t keycode = 0u;
+
+	if (move_maybe_new_layout) {
+		free(layout.keys_keycode);
+		free(layout.keys_keytype);
+		free(layout.keys_levels_off);
+		free(layout.keytypes);
+		free(layout.levels);
+		free(layout.values);
+		layout = *move_maybe_new_layout;
+		active_mods = new_mods;
+		draw_all_keys();
+	} else {
+		for (i = 0u, j = 0u; i < arrangement->nkeys; i++) {
+			if (keys[i].nkeycodes != 1u)
+				continue;
+			if (conf.keycodes[keys[i].pressed_keycodes_off] > UINT8_MAX)
+				break;
+			if ((uint8_t)conf.keycodes[keys[i].pressed_keycodes_off] < keycode)
+				abort();
+			keycode = (uint8_t)conf.keycodes[keys[i].pressed_keycodes_off];
+
+			while (j < layout.nkeys && layout.keys_keycode[j] < keycode)
+				j++;
+			if (j == layout.nkeys)
+				break;
+			if (layout.keys_keycode[j] > keycode)
+				continue;
+
+			old_level = find_level(j, active_mods);
+			new_level = find_level(j, new_mods);
+			if (old_level != new_level)
+				draw_key_level(&keys[i], j, new_level);
+		}
+		active_mods = new_mods;
+	}
+	present_window();
 }

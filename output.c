@@ -61,8 +61,11 @@ set_up_keyboard(void)
 	if (!check_has_new_keys() && uinput_fd >= 0)
 		return;
 
-	if (uinput_fd >= 0)
+	if (uinput_fd >= 0) {
+		if (display_x_layout)
+			forget_xkb_device();
 		tear_down_keyboard();
+	}
 
 	uinput_fd = open("/dev/uinput", O_RDWR | O_NONBLOCK | O_CLOEXEC);
 	if (uinput_fd < 0) {
@@ -130,6 +133,13 @@ set_up_keyboard(void)
 		printf("/sys/devices/virtual/input/%s\n", sysname);
 		fflush(stdout);
         }
+
+	if (display_x_layout)
+		want_xkb_layout(sysname);
+
+#else
+	if (display_x_layout)
+		weprintf("option -X is not supported while PRINT_DONT_EMULATE is defined");
 #endif
 }
 
@@ -261,11 +271,11 @@ emit_key_transition(const struct key *key)
 {
 	if (key->active ^ (uint8_t)(key->mode == ON_RELEASE))
 		emit_keycodes(&conf.keycodes[key->pressed_keycodes_off],
-		              key->npressed_keycodes, PRESSED, 0u, 1u);
+		              key->nkeycodes, PRESSED, 0u, 1u);
 
 	if (key->active ^ (uint8_t)(key->mode != IMMEDIATE_RELEASE))
 		emit_keycodes(&conf.keycodes[key->released_keycodes_off],
-		              key->nreleased_keycodes, RELEASED, 1u, SIZE_MAX);
+		              key->nkeycodes, RELEASED, 1u, SIZE_MAX);
 }
 
 

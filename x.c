@@ -33,10 +33,10 @@ static struct atoms {
 #undef X
 } atoms;
 
-static xcb_screen_t *screen;
 static uint8_t pressing;
 
 xcb_connection_t *connection;
+xcb_screen_t *screen;
 xcb_gcontext_t fill_gc;
 xcb_gcontext_t text_gc;
 

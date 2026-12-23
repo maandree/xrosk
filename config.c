@@ -852,7 +852,7 @@ parse_set(const char **inputp, const char *position)
 	a = &c.c.arrangements[c.c.narrangements - 1u];
 	for (i = 0u; i < c.c.nkeys - a->keys_off; i++) {
 		key = &c.c.keys[a->keys_off + i];
-		if (key->npressed_keycodes != nkeycodes ||
+		if (key->nkeycodes != nkeycodes ||
 		    !same_keycodes(keycodes, &c.c.keycodes[key->pressed_keycodes_off], nkeycodes))
 			continue;
 		nmatches += 1u;
@@ -876,46 +876,46 @@ parse_key(const char **inputp, struct key *key_out)
 {
 	const char *keycode_text;
 	size_t i, keycode_len;
+	size_t nreleased_keycodes;
 
 	memset(key_out, 0, sizeof(*key_out));
 	key_out->mode = NORMAL;
 
 	keycode_text = *inputp;
-	if (!parse_keycodes(inputp, &key_out->pressed_keycodes_off, &key_out->npressed_keycodes))
+	if (!parse_keycodes(inputp, &key_out->pressed_keycodes_off, &key_out->nkeycodes))
 		return 0;
 	keycode_len = (size_t)(*inputp - keycode_text);
 	if (!consume_whitespace(inputp))
 		return 0;
 
 	if (TRY_CONSUME_KEYWORD(*inputp, "->")) {
-		if (!parse_keycodes(inputp, &key_out->released_keycodes_off, &key_out->nreleased_keycodes) ||
+		if (!parse_keycodes(inputp, &key_out->released_keycodes_off, &nreleased_keycodes) ||
 		    !consume_whitespace(inputp))
 			return 0;
-		if (key_out->nreleased_keycodes != key_out->npressed_keycodes ||
+		if (nreleased_keycodes != key_out->nkeycodes ||
 		    !same_keycodes(&c.c.keycodes[key_out->pressed_keycodes_off],
 		                   &c.c.keycodes[key_out->released_keycodes_off],
-		                   key_out->npressed_keycodes)) {
+		                   key_out->nkeycodes)) {
 			log_errorf(keycode_text, "pressed and released keycode-lists must be permutations of each other");
 			/* Not returning, error not fatal to parsing */
 		} else if (!memcmp(&c.c.keycodes[key_out->released_keycodes_off],
 		                   &c.c.keycodes[key_out->pressed_keycodes_off],
-		                   key_out->nreleased_keycodes * sizeof(*c.c.keycodes))) {
+		                   key_out->nkeycodes * sizeof(*c.c.keycodes))) {
 			key_out->released_keycodes_off = key_out->pressed_keycodes_off;
-			c.c.nkeycodes -= key_out->nreleased_keycodes;
+			c.c.nkeycodes -= key_out->nkeycodes;
 		}
-	} else if (key_out->npressed_keycodes < 2u) {
+	} else if (key_out->nkeycodes < 2u) {
 		key_out->released_keycodes_off = key_out->pressed_keycodes_off;
-		key_out->nreleased_keycodes = key_out->npressed_keycodes;
+		key_out->nkeycodes = key_out->nkeycodes;
 	} else {
-		if (c.c.nkeycodes + key_out->npressed_keycodes - 1u > c.keycodes_size) {
-			c.keycodes_size = c.c.nkeycodes + key_out->npressed_keycodes - 1u;
+		if (c.c.nkeycodes + key_out->nkeycodes - 1u > c.keycodes_size) {
+			c.keycodes_size = c.c.nkeycodes + key_out->nkeycodes - 1u;
 			EREALLOCARRAY(c.c.keycodes, c.keycodes_size);
 		}
-		key_out->nreleased_keycodes = key_out->npressed_keycodes;
-		key_out->released_keycodes_off = key_out->pressed_keycodes_off + key_out->npressed_keycodes - 1u;
-		for (i = 1u; i < key_out->npressed_keycodes; i++)
+		key_out->released_keycodes_off = key_out->pressed_keycodes_off + key_out->nkeycodes - 1u;
+		for (i = 1u; i < key_out->nkeycodes; i++)
 			c.c.keycodes[key_out->released_keycodes_off + i] = c.c.keycodes[key_out->released_keycodes_off - i];
-		c.c.nkeycodes += key_out->npressed_keycodes - 1u;
+		c.c.nkeycodes += key_out->nkeycodes - 1u;
 	}
 
 	(void) parse_key_mode(inputp, &key_out->mode);
@@ -935,8 +935,7 @@ parse_key(const char **inputp, struct key *key_out)
 		}
 	} else {
 	use_keycode:
-		if (key_out->npressed_keycodes == 1u &&
-		    key_out->nreleased_keycodes == 1u &&
+		if (key_out->nkeycodes == 1u &&
 		    key_out->released_keycodes_off == key_out->pressed_keycodes_off) {
 			key_out->text_off = add_text(keycode_text, keycode_len);
 		} else {

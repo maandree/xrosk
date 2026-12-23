@@ -1,7 +1,7 @@
 /* See LICENSE file for copyright and license details. */
 #include "common.h"
 
-USAGE("[-b bus] [-c config-file] [-g geometry] [-k arrangement] [-n name] [-p product] [-V version] [-v vendor] [-fIKmsTt]");
+USAGE("[-b bus] [-c config-file] [-g geometry] [-k arrangement] [-n name] [-p product] [-V version] [-v vendor] [-fIKmsTtX]");
 
 
 int running = 1;
@@ -12,6 +12,7 @@ int start_fullscreen = 0;
 int start_above = 0;
 int start_sticky = 0;
 int can_have_keyboard_focus = 0;
+int display_x_layout = 0;
 uint16_t keyboard_bus = BUS_VIRTUAL;
 uint16_t keyboard_vendor = 0;
 uint16_t keyboard_product = 0;
@@ -211,6 +212,9 @@ main(int argc, char *argv[])
 	case 'v':
 		keyboard_vendor = parse_keyboard_id(ARG());
 		break;
+	case 'X':
+		display_x_layout = 1;
+		break;
 	default:
 		usage();
 	} ARGEND;
@@ -226,6 +230,8 @@ main(int argc, char *argv[])
 	home_config_file = get_home_config_file();
 	connect_to_display();
 	load_font();
+	if (display_x_layout)
+		init_xkb();
 
 	if (!reload_configurations(initial_arrangement))
 		eprintf("could not load configurations");
@@ -236,9 +242,13 @@ main(int argc, char *argv[])
 	xcb_flush(connection);
 
 	fds[0].fd = xcb_get_file_descriptor(connection);
+	fds[0].events = POLLIN;
+	fds[1].events = POLLIN;
 
 	for (;;) {
 		while ((event = xcb_poll_for_event(connection))) {
+			if (display_x_layout && handle_xkb_event(event))
+				goto next_event;
 			switch (event->response_type & 0x7Fu) {
 			case XCB_NONE:
 				event_none(event);
@@ -268,14 +278,13 @@ main(int argc, char *argv[])
 				event_button_release(event);
 				break;
 			}
+		next_event:
 			free(event);
 			xcb_flush(connection);
 		}
 		if (!running)
 			break;
 
-		fds[0].events = POLLIN;
-		fds[1].events = POLLIN;
 		fds[1].fd = uinput_fd; /* may be updated on reload */
 		if (poll(fds, ELEMSOF(fds), -1) < 0) {
 			if (errno == EINTR)

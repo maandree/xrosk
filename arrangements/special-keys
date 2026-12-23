@@ -16,7 +16,7 @@ scale 50 28;
 616 2x1+13+0 "Left up";
 614 2x1+15+0 "Right up";
 177 2x1+17+0 "Scroll up";
-114 1x1+19+0 "Vol+";
+115 1x1+19+0 "Vol+";
 225 3x1+20+0 "Brightness up";
 243 3x1+23+0 "Brightness cycle";
 593 3x1+26+0 "Brightness max";

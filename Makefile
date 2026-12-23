@@ -12,6 +12,7 @@ OBJ =\
 	text.o\
 	window.o\
 	x.o\
+	xkb.o\
 	xrosk.o
 
 HDR =\

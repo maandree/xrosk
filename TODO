@@ -1,6 +1,13 @@
+Bug: opening xrosk blacks out the LEDs on all other keyboards.
+Bug: -X: layout is not affected by the master's active modifiers, just the slave's.
+
 Add option to put window as a panel rather than as a window.
 
 Add XEmbed support.
+
+Add option to determine key-stickyness by whether it is a non-locking modifier in the X-layout.
+
+Add tool tip texts.
 
 There are currently two ways to press a key: normally click and
 sticky press; sticky should have two subtypes: as it is now

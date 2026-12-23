@@ -7,6 +7,10 @@
 #include <xcb/dbe.h>
 #include <xcb/randr.h>
 #include <xcb/xcb.h>
+#include <xcb/xinput.h>
+#include <xcb/xkb.h>
+#include <xkbcommon/xkbcommon.h>
+#include <xkbcommon/xkbcommon-x11.h>
 
 
 #if defined(__GNUC__)
@@ -73,8 +77,9 @@ struct key {
 	size_t text_off;
 	struct text_metrics metrics;
 	size_t rectangles_off, nrectangles;
-	size_t pressed_keycodes_off, npressed_keycodes;
-	size_t released_keycodes_off, nreleased_keycodes;
+	size_t pressed_keycodes_off;
+	size_t released_keycodes_off;
+	size_t nkeycodes;
 	enum key_mode mode;
 	uint8_t active : 1;
 };
@@ -155,6 +160,35 @@ struct configurations {
 	uint32_t led_text_active;
 };
 
+struct xlayout_keytype {
+	uint32_t modifiers;
+	size_t levels_off; /* maps level to modifier masks */
+	size_t nlevels;
+};
+
+struct xlayout_level {
+	size_t off;
+	size_t n;
+};
+
+struct xlayout {
+	uint8_t *keys_keycode; /* Linux keycode, 8 less than X keycode which the X protocol limits to [8, 255] */
+	uint8_t *keys_keytype;
+	size_t *keys_levels_off; /* maps level to keysyms */
+	struct xlayout_keytype *keytypes;
+	struct xlayout_level *levels;
+	uint32_t *values;
+	size_t nkeys;
+	size_t nkeytypes;
+	size_t nlevels;
+	size_t nvalues;
+};
+
+struct measured_text {
+	struct text_metrics metrics;
+	char text[];
+};
+
 
 /* config.c */
 extern const char *selected_config_file;
@@ -181,10 +215,13 @@ PURE int key_order_compare(const struct key *a, const struct configurations *a_c
                            const struct key *b, const struct configurations *b_config);
 void transfer_key_states(struct configurations *new_config, size_t arrangement_index);
 void draw_key(struct key *key);
+void draw_all_keys(void);
 void draw_led(struct led *led);
+void draw_all_leds(void);
 void update_keyboard_hover(int redraw);
 void keyboard_press(int16_t x, int16_t y);
 void keyboard_release(int primary);
+void layout_changed(struct xlayout *move_maybe_new_layout, uint32_t new_mods);
 
 
 /* menu.c */
@@ -251,6 +288,7 @@ void window_leave(void);
 extern xcb_gcontext_t fill_gc;
 extern xcb_gcontext_t text_gc;
 extern xcb_connection_t *connection;
+extern xcb_screen_t *screen;
 const char *xcb_error_message(const xcb_generic_error_t *error);
 void load_atoms(void);
 void monitor_at(xcb_rectangle_t *rect_out, int16_t x, int16_t y);
@@ -270,6 +308,14 @@ void event_button_press(xcb_generic_event_t *event);
 void event_button_release(xcb_generic_event_t *event);
 
 
+/* xkb.c */
+void init_xkb(void);
+void want_xkb_layout(const char *sysname);
+void forget_xkb_device(void);
+int handle_xkb_event(xcb_generic_event_t *event);
+const struct measured_text *get_keysym_text(uint32_t keysym);
+
+
 /* xrosk.c */
 extern int running;
 extern int hide_keycodes;
@@ -279,6 +325,7 @@ extern int start_fullscreen;
 extern int start_above;
 extern int start_sticky;
 extern int can_have_keyboard_focus;
+extern int display_x_layout;
 extern uint16_t keyboard_bus;
 extern uint16_t keyboard_vendor;
 extern uint16_t keyboard_product;

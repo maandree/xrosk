@@ -3,7 +3,7 @@ NAME
 
 SYNOPSIS
 	xrosk [-b bus] [-c config-file] [-g geometry] [-k arrangement]
-	      [-n name] [-p product] [-V version] [-v vendor] [-fIKmsTt]
+	      [-n name] [-p product] [-V version] [-v vendor] [-fIKmsTtX]
 
 DESCRIPTION
 	xrosk, or "X raw on-screen keyboard", is a keyboard emulator
@@ -100,6 +100,9 @@ OPTIONS
 		Set the virtual keyboard's 16-bit vendor ID.
 
 		The value may be decimal or hexadecimal with a 0x-prefix.
+
+	-X
+		Show the X keyboard layout for the virtual device.
 
 OPERANDS
 	None.
