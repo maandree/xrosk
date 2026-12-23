@@ -1,7 +1,8 @@
 /* See LICENSE file for copyright and license details. */
 #include "common.h"
 
-USAGE("[-b bus] [-c config-file] [-g geometry] [-k arrangement] [-n name] [-p product] [-V version] [-v vendor] [-fIKmsTtX]");
+USAGE("[-b bus] [-c config-file] [-e parent-window] [-g geometry] [-k arrangement] "
+      "[-n name] [-p product] [-V version] [-v vendor] [-fIKmsTtX]");
 
 
 int running = 1;
@@ -23,6 +24,41 @@ int16_t initial_x;
 int16_t initial_y;
 uint16_t initial_width = 0u;
 uint16_t initial_height = 0u;
+int use_xembed = 0;
+xcb_window_t xembed_parent;
+const char *xembed_parent_atom = NULL;
+
+
+static void
+parse_xembed_parent(const char *s)
+{
+	char *end;
+	int base;
+
+	if (!*s)
+		usage();
+
+	use_xembed = 1;
+
+	if (!isdigit((unsigned char)*s)) {
+		xembed_parent_atom = s;
+		return;
+	}
+
+	base = (s[0u] == '0' && (s[1u] == 'x' || s[1u] == 'X')) ? 16 : 10;
+	if (base == 10) {
+		if ('0' > *s || *s > '9')
+			usage();
+	} else {
+		s = &s[2u];
+		if (!isxdigit(*s))
+			usage();
+	}
+	errno = 0;
+	xembed_parent = libsimple_strtou32(s, &end, base);
+	if (errno || *end)
+		usage();
+}
 
 
 PURE static uint16_t
@@ -122,8 +158,14 @@ parse_keyboard_id(const char *s)
 	uint16_t ret;
 	char *end;
 	int base = (s[0u] == '0' && (s[1u] == 'x' || s[1u] == 'X')) ? 16 : 10;
-	if ('0' > *s || *s > '9')
-		usage();
+	if (base == 10) {
+		if ('0' > *s || *s > '9')
+			usage();
+	} else {
+		s = &s[2u];
+		if (!isxdigit(*s))
+			usage();
+	}
 	errno = 0;
 	ret = libsimple_strtou16(s, &end, base);
 	if (errno || *end)
@@ -170,6 +212,9 @@ main(int argc, char *argv[])
 		break;
 	case 'c':
 		selected_config_file = ARG();
+		break;
+	case 'e':
+		parse_xembed_parent(ARG());
 		break;
 	case 'f':
 		start_fullscreen = 1;
@@ -258,6 +303,9 @@ main(int argc, char *argv[])
 				break;
 			case XCB_CONFIGURE_NOTIFY:
 				event_configure_notify(event);
+				break;
+			case XCB_DESTROY_NOTIFY:
+				event_destroy_notify(event);
 				break;
 			case XCB_MAP_NOTIFY:
 				event_map_notify(event);

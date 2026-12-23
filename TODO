@@ -3,8 +3,6 @@ Bug: -X: layout is not affected by the master's active modifiers, just the slave
 
 Add option to put window as a panel rather than as a window.
 
-Add XEmbed support.
-
 Add option to determine key-stickyness by whether it is a non-locking modifier in the X-layout.
 
 Add tool tip texts.

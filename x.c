@@ -5,6 +5,8 @@
 #define APP_NAME "xrosk"
 #define APP_TITLE "xrosk"
 #define APP_ICON_NAME "keyboard"
+#define XEMBED_EMBEDDED_NOTIFY 0u
+#define XEMBED_PROTOCOL_VERSION 0u
 
 
 #define LIST_ATOMS(X, D)\
@@ -24,7 +26,9 @@
 	D X(_NET_WM_DESKTOP)\
 	D X(_NET_WM_PID)\
 	D X(_NET_WM_CLIENT_MACHINE)\
-	D X(UTF8_STRING)
+	D X(UTF8_STRING)\
+	D X(_XEMBED)\
+	D X(_XEMBED_INFO)
 
 
 static struct atoms {
@@ -122,6 +126,107 @@ load_atoms(void)
 	} while (0)
 	LIST_ATOMS(X, ;);
 #undef X
+}
+
+
+static xcb_atom_t
+intern_atom(const char *name)
+{
+	xcb_intern_atom_cookie_t cookie;
+	xcb_intern_atom_reply_t *reply;
+	xcb_generic_error_t *error = NULL;
+	xcb_atom_t atom;
+
+	cookie = xcb_intern_atom(connection, 0u, (uint16_t)strlen(name), name);
+	reply = xcb_intern_atom_reply(connection, cookie, &error);
+	if (!reply)
+		eprintf("could not intern atom %s: %s", name, xcb_error_message(error));
+
+	atom = reply->atom;
+	free(reply);
+	free(error);
+	return atom;
+}
+
+
+static void
+find_xembed_parent(xcb_atom_t socket_atom)
+{
+	xcb_get_selection_owner_cookie_t cookie;
+	xcb_get_selection_owner_reply_t *reply;
+
+	cookie = xcb_get_selection_owner(connection, socket_atom);
+	reply = xcb_get_selection_owner_reply(connection, cookie, NULL);
+	if (!reply || reply->owner == XCB_NONE)
+		eprintf("no XEmbed socket is available");
+
+	xembed_parent = reply->owner;
+	free(reply);
+}
+
+
+static void
+watch_xembed_parent(void)
+{
+	xcb_change_window_attributes(connection, xembed_parent, XCB_CW_EVENT_MASK,
+	                             &(uint32_t){XCB_EVENT_MASK_STRUCTURE_NOTIFY});
+}
+
+
+static void
+set_xembed_info(void)
+{
+	uint32_t info[] = {XEMBED_PROTOCOL_VERSION, 0u};
+
+	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms._XEMBED_INFO,
+	                    atoms._XEMBED_INFO, 32u, (uint32_t)ELEMSOF(info), info);
+}
+
+
+static void
+embed_window(void)
+{
+	xcb_void_cookie_t cookie;
+	xcb_generic_error_t *error;
+
+	cookie = xcb_reparent_window_checked(connection, window, xembed_parent, 0, 0);
+	error = xcb_request_check(connection, cookie);
+	if (error)
+		eprintf("could not embed window in XEmbed socket: %s", xcb_error_message(error));
+	free(error);
+}
+
+
+static void
+send_xembed_embedded_notify(void)
+{
+	xcb_client_message_event_t event = {0};
+
+	event.response_type = XCB_CLIENT_MESSAGE;
+	event.format = 32u;
+	event.window = window;
+	event.type = atoms._XEMBED;
+	event.data.data32[0] = XCB_CURRENT_TIME;
+	event.data.data32[1] = XEMBED_EMBEDDED_NOTIFY;
+	event.data.data32[3] = XEMBED_PROTOCOL_VERSION;
+	xcb_send_event(connection, 0u, xembed_parent, XCB_EVENT_MASK_NO_EVENT, (char *)&event);
+}
+
+
+static void
+xembed_parent_size(uint16_t *width, uint16_t *height)
+{
+	xcb_get_geometry_cookie_t cookie;
+	xcb_get_geometry_reply_t *reply;
+
+	cookie = xcb_get_geometry(connection, xembed_parent);
+	reply = xcb_get_geometry_reply(connection, cookie, NULL);
+	if (!reply)
+		eprintf("could not get XEmbed socket geometry"); /* TODO include X error message */
+
+	*width = reply->width;
+	*height = reply->height;
+	free(reply);
 }
 
 
@@ -286,6 +391,12 @@ resize_window_for_arrangement(void)
 	uint32_t dimensions[2];
 	size_t ndimensions = 0u;
 
+	if (use_xembed) {
+		arrange_keys();
+		draw_window();
+		return;
+	}
+
 	mask ^= get_fixed_dimensions();
 
 	scale_rectangles(1.0, 0.0, 0.0);
@@ -406,7 +517,7 @@ create_main_window(void)
 	const char wm_class[] = APP_NAME "\0" "xrosk";
 	char hostname[128];
 
-	if (!has_initial_position)
+	if (!use_xembed && !has_initial_position)
 		initial_position(&initial_x, &initial_y);
 
 	window = xcb_generate_id(connection);
@@ -440,6 +551,12 @@ create_main_window(void)
 	wm_hints[1] = (uint32_t)can_have_keyboard_focus;
 	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms.WM_HINTS,
 	                    atoms.WM_HINTS, 32u, (uint32_t)ELEMSOF(wm_hints), wm_hints);
+
+	if (use_xembed) {
+		set_xembed_info();
+		embed_window();
+		return;
+	}
 
 	xcb_change_property(connection, XCB_PROP_MODE_REPLACE, window, atoms._NET_WM_WINDOW_TYPE,
 	                    XCB_ATOM_ATOM, 32u, 1u, &atoms._NET_WM_WINDOW_TYPE_UTILITY);
@@ -497,6 +614,8 @@ create_windows(void)
 		window_width = initial_width;
 	if (initial_height)
 		window_height = initial_height;
+	if (use_xembed)
+		xembed_parent_size(&window_width, &window_height);
 	arrange_keys();
 	set_up_menu();
 
@@ -513,7 +632,10 @@ create_windows(void)
 	create_window_buffer();
 
 	xcb_map_window(connection, window);
-	request_initial_window_state();
+	if (use_xembed)
+		send_xembed_embedded_notify();
+	else
+		request_initial_window_state();
 }
 
 
@@ -546,6 +668,11 @@ connect_to_display(void)
 		eprintf("could not find an X screen");
 
 	load_atoms();
+	if (use_xembed) {
+		if (xembed_parent_atom)
+			find_xembed_parent(intern_atom(xembed_parent_atom));
+		watch_xembed_parent();
+	}
 }
 
 
@@ -575,7 +702,11 @@ void
 event_configure_notify(xcb_generic_event_t *event)
 {
 	xcb_configure_notify_event_t *e = (void *)(unsigned char *)event;
-	if (e->window == window) {
+	if (use_xembed && e->window == xembed_parent) {
+		xcb_configure_window(connection, window,
+		                     XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT,
+		                     (uint32_t[]){e->width, e->height});
+	} else if (e->window == window) {
 		window_width = e->width;
 		window_height = e->height;
 		window_resize_pending = 0;
@@ -583,6 +714,15 @@ event_configure_notify(xcb_generic_event_t *event)
 		arrange_keys();
 		draw_window();
 	}
+}
+
+
+void
+event_destroy_notify(xcb_generic_event_t *event)
+{
+	xcb_destroy_notify_event_t *e = (void *)(unsigned char *)event;
+	if (use_xembed && e->window == xembed_parent)
+		running = 0;
 }
 
 

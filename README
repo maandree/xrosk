@@ -2,8 +2,9 @@ NAME
 	xrosk - Keyboard emulator from X
 
 SYNOPSIS
-	xrosk [-b bus] [-c config-file] [-g geometry] [-k arrangement]
-	      [-n name] [-p product] [-V version] [-v vendor] [-fIKmsTtX]
+	xrosk [-b bus] [-c config-file] [-e parent-window] [-g geometry]
+	      [-k arrangement] [-n name] [-p product] [-V version]
+	      [-v vendor] [-fIKmsTtX]
 
 DESCRIPTION
 	xrosk, or "X raw on-screen keyboard", is a keyboard emulator
@@ -57,6 +58,10 @@ OPTIONS
 		with the format +LEFT+TOP.
 
 		For negative values, replace the + with -.
+
+	-e parent-window
+		ID of window to embed inside or name of atom
+		that identifies the window.
 
 	-I
 		Allow the window to receive keyboard focus.

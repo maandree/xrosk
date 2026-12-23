@@ -8,6 +8,8 @@ xrosk - Keyboard emulator from X
 .IR bus ]
 [-c
 .IR config-file ]
+[-e
+.IR parent-window ]
 [-g
 .IR geometry ]
 [-k
@@ -98,6 +100,10 @@ is
 .B $HOME
 if set and non-empty), or if not available,
 .IR /usr/share/xrosk/config .
+.TP
+.BR -e \ \fIparent-window\fP
+ID of window to embed inside or name of atom
+that identifies the window.
 .TP
 .B -f
 Use fullscreen mode.
