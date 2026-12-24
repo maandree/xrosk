@@ -1,5 +1,4 @@
 Bug: opening xrosk blacks out the LEDs on all other keyboards.
-Bug: -X: layout is not affected by the master's active modifiers, just the slave's.
 
 Add option to put window as a panel rather than as a window.
 

@@ -25,6 +25,7 @@ static struct {
 	uint32_t last_mods;
 	uint8_t device_id;
 	uint8_t layout_device_id;
+	uint8_t master_device_id;
 	int8_t exists;
 } kbd;
 
@@ -121,6 +122,7 @@ try_subscribe_to_xkb_events(uint8_t device_id, int exit_on_failure)
 
 	if (!error) {
 		kbd.layout_device_id = device_id;
+		kbd.master_device_id = device_id;
 		return 1;
 	}
 	if (!exit_on_failure) {
@@ -143,6 +145,35 @@ static void
 unsubscribe_from_xkb_events(uint8_t device_id)
 {
         xcb_xkb_select_events(connection, (uint16_t)device_id, 0u, 0u, 0u, 0u, 0u, NULL);
+}
+
+
+static void
+subscribe_to_xkb_master_events(uint8_t device_id)
+{
+	xcb_void_cookie_t cookie;
+	xcb_generic_error_t *error;
+
+	cookie = xcb_xkb_select_events_checked(connection, (uint16_t)device_id,
+	                                       XCB_XKB_EVENT_TYPE_STATE_NOTIFY, 0u,
+	                                       XCB_XKB_EVENT_TYPE_STATE_NOTIFY, 0u, 0u, NULL);
+	error = xcb_request_check(connection, cookie);
+	if (error)
+		eprintf("XKB state event selection failed; try without option -X: %s", xcb_error_message(error));
+
+	kbd.master_device_id = device_id;
+}
+
+
+static void
+unsubscribe_from_xkb_master_events(void)
+{
+	if (kbd.master_device_id != kbd.layout_device_id) {
+		xcb_xkb_select_events(connection, (uint16_t)kbd.master_device_id,
+		                      XCB_XKB_EVENT_TYPE_STATE_NOTIFY,
+		                      XCB_XKB_EVENT_TYPE_STATE_NOTIFY, 0u, 0u, 0u, NULL);
+		kbd.master_device_id = kbd.layout_device_id;
+	}
 }
 
 
@@ -293,7 +324,7 @@ keyboard_reload(void)
 	if (!keymap)
 		return;
 
-	state = xkb_x11_state_new_from_device(keymap, connection, (int32_t)kbd.layout_device_id);
+	state = xkb_x11_state_new_from_device(keymap, connection, (int32_t)kbd.master_device_id);
 	if (!state) {
 		xkb_keymap_unref(keymap);
 		return;
@@ -308,6 +339,58 @@ keyboard_reload(void)
 	kbd.keymap = keymap;
 
 	load_layout(kbd.last_layout);
+}
+
+
+static void
+keyboard_state_changed(void)
+{
+	uint32_t new_layout, new_mods;
+
+	new_layout = xkb_state_serialize_layout(kbd.state, XKB_STATE_LAYOUT_EFFECTIVE);
+	new_mods = xkb_state_serialize_mods(kbd.state, XKB_STATE_MODS_EFFECTIVE);
+
+	if (new_layout != kbd.last_layout) {
+		kbd.last_layout = new_layout;
+		kbd.last_mods = new_mods;
+		load_layout(kbd.last_layout);
+	} else if (new_mods != kbd.last_mods) {
+		kbd.last_mods = new_mods;
+		layout_changed(NULL, kbd.last_mods);
+	}
+}
+
+
+static void
+input_key_event(xcb_input_key_press_event_t *e)
+{
+	struct xkb_state *state;
+
+	if (!kbd.keymap)
+		return;
+
+	state = xkb_x11_state_new_from_device(kbd.keymap, connection, (int32_t)e->deviceid);
+	if (!state)
+		return;
+
+	xkb_state_unref(kbd.state);
+	kbd.state = state;
+	keyboard_state_changed();
+}
+
+
+static void
+select_master_device(xcb_input_device_id_t device_id)
+{
+	if (device_id > UINT8_MAX) {
+		weprintf("master keyboard device ID is too large");
+		return;
+	}
+	if (kbd.master_device_id != (uint8_t)device_id) {
+		unsubscribe_from_xkb_master_events();
+		subscribe_to_xkb_master_events((uint8_t)device_id);
+	}
+	keyboard_reload();
 }
 
 
@@ -363,11 +446,13 @@ init_xkb(void)
 
 	event_mask.header.deviceid = XCB_INPUT_DEVICE_ALL;
 	event_mask.header.mask_len = 1u;
-	event_mask.mask[0u] = XCB_INPUT_XI_EVENT_MASK_HIERARCHY;
+	event_mask.mask[0u] = XCB_INPUT_XI_EVENT_MASK_HIERARCHY |
+	                      XCB_INPUT_XI_EVENT_MASK_KEY_PRESS |
+	                      XCB_INPUT_XI_EVENT_MASK_KEY_RELEASE;
 	void_cookie = xcb_input_xi_select_events_checked(connection, screen->root, 1u, (void *)&event_mask);
 	error = xcb_request_check(connection, void_cookie);
 	if (error)
-		eprintf("XInput hierarchy event selection failed; try without option -X: %s", xcb_error_message(error));
+		eprintf("XInput event selection failed; try without option -X: %s", xcb_error_message(error));
 
 	kbd.ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
 	if (!kbd.ctx)
@@ -393,6 +478,7 @@ forget_xkb_device(void)
 {
 	if (kbd.exists) {
 		unsubscribe_from_xkb_events(kbd.layout_device_id);
+		unsubscribe_from_xkb_master_events();
 		kbd.exists = 0;
 	}
 }
@@ -406,10 +492,13 @@ input_hierarchy_event(xcb_input_hierarchy_event_t *e)
 
 	for (iter = xcb_input_hierarchy_infos_iterator(e); iter.rem; xcb_input_hierarchy_info_next(&iter)) {
 		info = iter.data;
-		if (info->flags & XCB_INPUT_HIERARCHY_MASK_SLAVE_REMOVED) {
-			if (kbd.exists && info->deviceid == (uint16_t)kbd.device_id) {
+		if (kbd.exists && info->deviceid == (uint16_t)kbd.device_id) {
+			if (info->flags & XCB_INPUT_HIERARCHY_MASK_SLAVE_REMOVED) {
 				unsubscribe_from_xkb_events(kbd.layout_device_id);
+				unsubscribe_from_xkb_master_events();
 				kbd.exists = 0;
+			} else if (info->flags & XCB_INPUT_HIERARCHY_MASK_SLAVE_DETACHED) {
+				unsubscribe_from_xkb_master_events();
 			}
 		}
 	}
@@ -421,10 +510,15 @@ input_hierarchy_event(xcb_input_hierarchy_event_t *e)
 				kbd.device_id = (uint8_t)info->deviceid;
 				subscribe_to_xkb_events();
 				kbd.exists = 1;
-				keyboard_reload();
-				break;
+				if (info->attachment)
+					select_master_device(info->attachment);
+				else
+					keyboard_reload();
 			}
 		}
+		if (info->flags & XCB_INPUT_HIERARCHY_MASK_SLAVE_ATTACHED)
+			if (kbd.exists && info->deviceid == (uint16_t)kbd.device_id && info->attachment)
+				select_master_device(info->attachment);
 	}
 }
 
@@ -464,25 +558,13 @@ new_keyboard_notify_event(xcb_xkb_new_keyboard_notify_event_t *e)
 static void
 state_notify_event(xcb_xkb_state_notify_event_t *e)
 {
-	uint32_t new_layout, new_mods;
-
-	if (e->deviceID != kbd.layout_device_id)
+	if (e->deviceID != kbd.master_device_id)
 		return;
 
 	xkb_state_update_mask(kbd.state, e->baseMods, e->latchedMods, e->lockedMods,
 	                      (uint32_t)e->baseGroup, (uint32_t)e->latchedGroup, e->lockedGroup);
 
-	new_layout = xkb_state_serialize_layout(kbd.state, XKB_STATE_LAYOUT_EFFECTIVE);
-	new_mods = xkb_state_serialize_mods(kbd.state, XKB_STATE_MODS_EFFECTIVE);
-
-	if (new_layout != kbd.last_layout) {
-		kbd.last_layout = new_layout;
-		kbd.last_mods = new_mods;
-		load_layout(kbd.last_layout);
-	} else if (new_mods != kbd.last_mods) {
-		kbd.last_mods = new_mods;
-		layout_changed(NULL, kbd.last_mods);
-	}
+	keyboard_state_changed();
 }
 
 
@@ -494,9 +576,19 @@ handle_xkb_event(xcb_generic_event_t *event)
 
 	if ((event->response_type & 0x7Fu) == XCB_GE_GENERIC) {
 		ge = e;
-		if (ge->extension == xi_ext->major_opcode)
-			if (ge->event_type == XCB_INPUT_HIERARCHY)
+		if (ge->extension == xi_ext->major_opcode) {
+			switch (ge->event_type) {
+			case XCB_INPUT_HIERARCHY:
 				input_hierarchy_event(e);
+				break;
+			case XCB_INPUT_KEY_PRESS:
+			case XCB_INPUT_KEY_RELEASE:
+				input_key_event(e);
+				break;
+			default:
+				break;
+			}
+		}
 	} else if ((event->response_type & 0x7Fu) == xkb_event_base) {
 		switch (event->pad0) {
 		case XCB_XKB_MAP_NOTIFY:
