@@ -4,7 +4,7 @@ NAME
 SYNOPSIS
 	xrosk [-b bus] [-c config-file] [-e parent-window] [-g geometry]
 	      [-k arrangement] [-n name] [-p product] [-V version]
-	      [-v vendor] [-fIKmsTtX]
+	      [-v vendor] [-fIKmSstTX]
 
 DESCRIPTION
 	xrosk, or "X raw on-screen keyboard", is a keyboard emulator
@@ -85,6 +85,12 @@ OPTIONS
 		Set the virtual keyboard's 16-bit product ID.
 
 		The value may be decimal or hexadecimal with a 0x-prefix.
+
+	-S
+		Determine whether keys are sticky from the X keyboard layout.
+		Non-locking modifiers are sticky; all other keys are normal.
+		This overrides normal and sticky configuration modes, but not
+		immediate-release or on-release modes.
 
 	-s
 		Start with window in sticky mode.

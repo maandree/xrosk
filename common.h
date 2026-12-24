@@ -171,9 +171,14 @@ struct xlayout_level {
 	size_t n;
 };
 
+struct xlayout_keydata {
+	uint8_t type;
+	int8_t sticky;
+};
+
 struct xlayout {
 	uint8_t *keys_keycode; /* Linux keycode, 8 less than X keycode which the X protocol limits to [8, 255] */
-	uint8_t *keys_keytype;
+	struct xlayout_keydata *keys_data;
 	size_t *keys_levels_off; /* maps level to keysyms */
 	struct xlayout_keytype *keytypes;
 	struct xlayout_level *levels;
@@ -327,6 +332,7 @@ extern int start_above;
 extern int start_sticky;
 extern int can_have_keyboard_focus;
 extern int display_x_layout;
+extern int x_layout_stickiness;
 extern uint16_t keyboard_bus;
 extern uint16_t keyboard_vendor;
 extern uint16_t keyboard_product;

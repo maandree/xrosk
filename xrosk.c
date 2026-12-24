@@ -2,7 +2,7 @@
 #include "common.h"
 
 USAGE("[-b bus] [-c config-file] [-e parent-window] [-g geometry] [-k arrangement] "
-      "[-n name] [-p product] [-V version] [-v vendor] [-fIKmsTtX]");
+      "[-n name] [-p product] [-V version] [-v vendor] [-fIKmSstTX]");
 
 
 int running = 1;
@@ -14,6 +14,7 @@ int start_above = 0;
 int start_sticky = 0;
 int can_have_keyboard_focus = 0;
 int display_x_layout = 0;
+int x_layout_stickiness = 0;
 uint16_t keyboard_bus = BUS_VIRTUAL;
 uint16_t keyboard_vendor = 0;
 uint16_t keyboard_product = 0;
@@ -242,6 +243,9 @@ main(int argc, char *argv[])
 	case 'p':
 		keyboard_product = parse_keyboard_id(ARG());
 		break;
+	case 'S':
+		x_layout_stickiness = 1;
+		break;
 	case 's':
 		start_sticky = 1;
 		break;
@@ -275,7 +279,7 @@ main(int argc, char *argv[])
 	home_config_file = get_home_config_file();
 	connect_to_display();
 	load_font();
-	if (display_x_layout)
+	if (display_x_layout || x_layout_stickiness)
 		init_xkb();
 
 	if (!reload_configurations(initial_arrangement))
@@ -292,8 +296,9 @@ main(int argc, char *argv[])
 
 	for (;;) {
 		while ((event = xcb_poll_for_event(connection))) {
-			if (display_x_layout && handle_xkb_event(event))
-				goto next_event;
+			if (display_x_layout || x_layout_stickiness)
+				if (handle_xkb_event(event))
+					goto next_event;
 			switch (event->response_type & 0x7Fu) {
 			case XCB_NONE:
 				event_none(event);

@@ -1,5 +1,3 @@
-Add option to determine key-stickyness by whether it is a non-locking modifier in the X-layout.
-
 Add tool tip texts.
 
 There are currently two ways to press a key: normally click and

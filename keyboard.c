@@ -211,10 +211,12 @@ static size_t
 find_level(size_t key, uint32_t mods)
 {
 	size_t i, n, off;
+	uint8_t keytype;
 
-	mods &= layout.keytypes[layout.keys_keytype[key]].modifiers;
-	off = layout.keytypes[layout.keys_keytype[key]].levels_off;
-	n = layout.keytypes[layout.keys_keytype[key]].nlevels;
+	keytype = layout.keys_data[key].type;
+	mods &= layout.keytypes[keytype].modifiers;
+	off = layout.keytypes[keytype].levels_off;
+	n = layout.keytypes[keytype].nlevels;
 
 	for (i = 0u; i < n; i++)
 		if (is_u32_in_array(&layout.values[layout.levels[off + i].off], layout.levels[off + i].n, mods))
@@ -380,6 +382,34 @@ toggle_key(struct key *key)
 }
 
 
+PURE static enum key_mode
+get_key_mode(const struct key *key)
+{
+	uint16_t keycode;
+	size_t i;
+
+	if (!x_layout_stickiness)
+		goto use_config;
+
+	if (key->mode != NORMAL && key->mode != STICKY)
+		goto use_config;
+
+	if (key->nkeycodes != 1u)
+		goto use_config;
+
+	keycode = conf.keycodes[key->pressed_keycodes_off];
+	if (keycode > UINT8_MAX)
+		goto use_config;
+
+	for (i = 0u; i < layout.nkeys; i++)
+		if (layout.keys_keycode[i] == (uint8_t)keycode)
+			return layout.keys_data[i].sticky ? STICKY : NORMAL;
+
+use_config:
+	return key->mode;
+}
+
+
 void
 keyboard_press(int16_t x, int16_t y)
 {
@@ -411,7 +441,7 @@ keyboard_release(int primary)
 {
 	struct key *keys = &conf.keys[arrangement->keys_off];
 	if (kbd_hover != NONE && keys[kbd_hover].active)
-		if (keys[kbd_hover].mode != (primary ? STICKY : NORMAL))
+		if (get_key_mode(&keys[kbd_hover]) != (primary ? STICKY : NORMAL))
 			toggle_key(&keys[kbd_hover]);
 }
 
@@ -425,12 +455,17 @@ layout_changed(struct xlayout *move_maybe_new_layout, uint32_t new_mods)
 
 	if (move_maybe_new_layout) {
 		free(layout.keys_keycode);
-		free(layout.keys_keytype);
+		free(layout.keys_data);
 		free(layout.keys_levels_off);
 		free(layout.keytypes);
 		free(layout.levels);
 		free(layout.values);
 		layout = *move_maybe_new_layout;
+	}
+
+	if (!display_x_layout)
+		return;
+	if (move_maybe_new_layout) {
 		active_mods = new_mods;
 		draw_all_keys();
 	} else {

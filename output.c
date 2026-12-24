@@ -62,7 +62,7 @@ set_up_keyboard(void)
 		return;
 
 	if (uinput_fd >= 0) {
-		if (display_x_layout)
+		if (display_x_layout || x_layout_stickiness)
 			forget_xkb_device();
 		tear_down_keyboard();
 	}
@@ -134,12 +134,12 @@ set_up_keyboard(void)
 		fflush(stdout);
         }
 
-	if (display_x_layout)
+	if (display_x_layout || x_layout_stickiness)
 		want_xkb_layout(sysname);
 
 #else
-	if (display_x_layout)
-		weprintf("option -X is not supported while PRINT_DONT_EMULATE is defined");
+	if (display_x_layout || x_layout_stickiness)
+		weprintf("options -S and -X are not supported while PRINT_DONT_EMULATE is defined");
 #endif
 }
 

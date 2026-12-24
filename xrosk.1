@@ -22,7 +22,7 @@ xrosk - Keyboard emulator from X
 .IR version ]
 [-v
 .IR vendor ]
-[-fIKmsTtX]
+[-fIKmSstTX]
 
 .SH DESCRIPTION
 .BR xrosk ,
@@ -154,6 +154,19 @@ Set the emulated keyboard's 16-bit product ID.
 
 The value may be decimal or hexadecimal with a
 .BR 0x -prefix.
+.TP
+.B -S
+Determine whether keys are sticky from the X keyboard layout.
+Non-locking modifiers are sticky; all other keys are normal.
+This overrides
+.B normal
+and
+.B sticky
+configuration modes, but not
+.B immediate-release
+or
+.B on-release
+modes.
 .TP
 .B -s
 Start with window in sticky mode.

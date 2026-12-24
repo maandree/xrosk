@@ -129,7 +129,7 @@ try_subscribe_to_xkb_events(uint8_t device_id, int exit_on_failure)
 		free(error);
 		return 0;
 	}
-	eprintf("XKB event selection failed; try without option -X: %s", xcb_error_message(error));
+	eprintf("XKB event selection failed; try without options -S and -X: %s", xcb_error_message(error));
 }
 
 
@@ -159,7 +159,7 @@ subscribe_to_xkb_master_events(uint8_t device_id)
 	                                       XCB_XKB_EVENT_TYPE_STATE_NOTIFY, 0u, 0u, NULL);
 	error = xcb_request_check(connection, cookie);
 	if (error)
-		eprintf("XKB state event selection failed; try without option -X: %s", xcb_error_message(error));
+		eprintf("XKB state event selection failed; try without options -S and -X: %s", xcb_error_message(error));
 
 	kbd.master_device_id = device_id;
 }
@@ -174,6 +174,18 @@ unsubscribe_from_xkb_master_events(void)
 		                      XCB_XKB_EVENT_TYPE_STATE_NOTIFY, 0u, 0u, 0u, NULL);
 		kbd.master_device_id = kbd.layout_device_id;
 	}
+}
+
+
+static int
+is_nonlocking_modifier(xkb_keycode_t key, struct xkb_state *virtual_state)
+{
+	int ret;
+	xkb_state_update_key(virtual_state, key, XKB_KEY_DOWN);
+	ret = xkb_state_serialize_mods(virtual_state, XKB_STATE_MODS_DEPRESSED) &&
+	      !xkb_state_serialize_mods(virtual_state, XKB_STATE_MODS_LOCKED);
+	xkb_state_update_key(virtual_state, key, XKB_KEY_UP);
+	return ret;
 }
 
 
@@ -229,6 +241,7 @@ load_layout(uint32_t layout)
 	struct levelmeta *levels = NULL;
 	size_t levels_size = 0u;
 	size_t off, i;
+	struct xkb_state *virtual_state;
 
 	min = MAX(min, 8u);
 	max = MIN(max, 8u + 255u);
@@ -238,9 +251,16 @@ load_layout(uint32_t layout)
 	xlayout.levels = NULL;
 	xlayout.values = NULL;
 
-	xlayout.keys_keycode = emalloc((max + 1u - min) * sizeof(*xlayout.keys_keycode));
-	xlayout.keys_keytype = emalloc((max + 1u - min) * sizeof(*xlayout.keys_keytype));
+	xlayout.keys_keycode    = emalloc((max + 1u - min) * sizeof(*xlayout.keys_keycode));
+	xlayout.keys_data       = emalloc((max + 1u - min) * sizeof(*xlayout.keys_data));
 	xlayout.keys_levels_off = emalloc((max + 1u - min) * sizeof(*xlayout.keys_levels_off));
+
+	virtual_state = NULL;
+	if (x_layout_stickiness) {
+		virtual_state = xkb_state_new(kbd.keymap);
+		if (!virtual_state)
+			eprintf("xkb_state_new; try without option -S:");
+	}
 
 	for (key = min; key <= max; key++) {
 		if (layout >= xkb_keymap_num_layouts_for_key(kbd.keymap, key))
@@ -281,7 +301,8 @@ load_layout(uint32_t layout)
 			effective_mods |= masks[i];
 
 		xlayout.keys_keycode[xlayout.nkeys] = (uint8_t)(key - 8u);
-		xlayout.keys_keytype[xlayout.nkeys] = find_keytype(&xlayout, levels, nlevels, effective_mods, masks);
+		xlayout.keys_data[xlayout.nkeys].type = find_keytype(&xlayout, levels, nlevels, effective_mods, masks);
+		xlayout.keys_data[xlayout.nkeys].sticky = (int8_t)(virtual_state ? is_nonlocking_modifier(key, virtual_state) : 0);
 		xlayout.keys_levels_off[xlayout.nkeys] = xlayout.nlevels;
 
 		xlayout.levels = ereallocarray(xlayout.levels, xlayout.nlevels + nlevels, sizeof(*xlayout.levels));
@@ -309,6 +330,8 @@ load_layout(uint32_t layout)
 	}
 
 	free(levels);
+	if (virtual_state)
+		xkb_state_unref(virtual_state);
 
 	layout_changed(&xlayout, kbd.last_mods);
 }
@@ -412,19 +435,19 @@ init_xkb(void)
 
 	reply = xcb_get_extension_data(connection, &xcb_input_id);
 	if (!reply || !reply->present)
-		eprintf("XInput extension not available; option -X not supported");
+		eprintf("XInput extension not available; options -S and -X not supported");
 
 	reply = xcb_get_extension_data(connection, &xcb_xkb_id);
 	if (!reply || !reply->present)
-		eprintf("XKB extension not available; option -X not supported");
+		eprintf("XKB extension not available; options -S and -X not supported");
 
 	xi_cookie = xcb_input_xi_query_version(connection, 2u, 0u);
 	error = NULL;
 	xi_version = xcb_input_xi_query_version_reply(connection, xi_cookie, &error);
 	if (!xi_version)
-		eprintf("could not query XInput version; option -X not supported: %s", xcb_error_message(error));
+		eprintf("could not query XInput version; options -S and -X not supported: %s", xcb_error_message(error));
 	if (xi_version->major_version < 2u)
-		eprintf("XInput 2.0 not available; option -X not supported");
+		eprintf("XInput 2.0 not available; options -S and -X not supported");
 	free(xi_version);
 
 	if (!xkb_x11_setup_xkb_extension(connection,
@@ -432,7 +455,7 @@ init_xkb(void)
 	                                 XKB_X11_MIN_MINOR_XKB_VERSION,
 	                                 XKB_X11_SETUP_XKB_EXTENSION_NO_FLAGS,
 	                                 NULL, NULL, &xkb_event_base, NULL))
-		eprintf("cannot initialise XKB extension; try without option -X");
+		eprintf("cannot initialise XKB extension; try without options -S and -X");
 
 	xi_ext = xcb_get_extension_data(connection, &xcb_input_id);
 
@@ -440,7 +463,7 @@ init_xkb(void)
 	error = NULL;
 	atom_reply = xcb_intern_atom_reply(connection, atom_cookie, &error);
 	if (!atom_reply)
-		eprintf("could not intern atom %s; try without option -X: %s", "Device Node", xcb_error_message(error));
+		eprintf("could not intern atom %s; try without options -S and -X: %s", "Device Node", xcb_error_message(error));
 	atoms.device_node = atom_reply->atom;
 	free(atom_reply);
 
@@ -452,15 +475,15 @@ init_xkb(void)
 	void_cookie = xcb_input_xi_select_events_checked(connection, screen->root, 1u, (void *)&event_mask);
 	error = xcb_request_check(connection, void_cookie);
 	if (error)
-		eprintf("XInput event selection failed; try without option -X: %s", xcb_error_message(error));
+		eprintf("XInput event selection failed; try without options -S and -X: %s", xcb_error_message(error));
 
 	kbd.ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
 	if (!kbd.ctx)
-		eprintf("xkb_context_new XKB_CONTEXT_NO_FLAGS; try without option -X:");
+		eprintf("xkb_context_new XKB_CONTEXT_NO_FLAGS; try without options -S and -X:");
 
 	r = xkb_x11_get_core_keyboard_device_id(connection);
 	if (r < 0)
-		eprintf("xkb_x11_get_core_keyboard_device_id; try without option -X:");
+		eprintf("xkb_x11_get_core_keyboard_device_id; try without options -S and -X:");
 	core_kbd_device_id = (uint8_t)r;
 }
 
