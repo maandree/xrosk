@@ -672,6 +672,7 @@ get_keysym_text(uint32_t keysym)
 	static size_t cache_size = 0u;
 
 	struct measured_text *ret;
+	uint32_t codepoint;
 	int len, found;
 	size_t i;
 
@@ -682,16 +683,27 @@ get_keysym_text(uint32_t keysym)
 	if (found)
 		return cache[i];
 
-retry:
-	len = xkb_keysym_get_name(keysym, buf, size); /* TODO this text is garbage */
-	if (len <= 0) {
-		len = sprintf(buf, "0x%X", keysym); /* TODO this text is garbage */
+	codepoint = xkb_keysym_to_utf32(keysym);
+	if ((uint32_t)' ' < codepoint && codepoint < UINT32_C(127)) {
+		buf[0u] = (char)(unsigned char)codepoint;
+		buf[1u] = '\0';
+		len = 1;
+	} else if (codepoint > (uint32_t)' ') {
+		len = sprintf(buf, "U+%04"PRIX32, codepoint);
 		if (len < 0)
 			eprintf("sprintf:");
-	} else 	if ((size_t)len >= size) {
-		size = (size_t)len + 1u;
-		buf = erealloc(buf, size);
-		goto retry;
+	} else {
+retry:
+		len = xkb_keysym_get_name(keysym, buf, size);
+		if (len <= 0) {
+			len = sprintf(buf, "0x%"PRIX32, keysym);
+			if (len < 0)
+				eprintf("sprintf:");
+		} else if ((size_t)len >= size) {
+			size = (size_t)len + 1u;
+			buf = erealloc(buf, size);
+			goto retry;
+		}
 	}
 
 	ret = emalloc(offsetof(struct measured_text, text) + (size_t)len + 1u);
