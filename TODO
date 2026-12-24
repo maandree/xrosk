@@ -9,7 +9,7 @@ defaults for the menu, but the background, foreground, and
 border colours should be configurable. Additionally, it should
 be possible to configure the tooltip popup delay:
 	delay tooltip MILLISECONDS;
-If MILLISECONDS is "inf", tooltips should be disabled.
+If MILLISECONDS is "eternity", tooltips should be disabled.
 
 Fix -X texts (will require more capable font):
 	Avoid printing U+...
