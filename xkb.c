@@ -127,7 +127,7 @@ try_subscribe_to_xkb_events(uint8_t device_id, int exit_on_failure)
 		free(error);
 		return 0;
 	}
-	eprintf("XKB event selection failed; try without option -X"); /* TODO include error message */
+	eprintf("XKB event selection failed; try without option -X: %s", xcb_error_message(error));
 }
 
 
@@ -327,8 +327,6 @@ init_xkb(void)
 	} event_mask;
 	int r;
 
-	/* TODO include error messages */
-
 	reply = xcb_get_extension_data(connection, &xcb_input_id);
 	if (!reply || !reply->present)
 		eprintf("XInput extension not available; option -X not supported");
@@ -338,8 +336,11 @@ init_xkb(void)
 		eprintf("XKB extension not available; option -X not supported");
 
 	xi_cookie = xcb_input_xi_query_version(connection, 2u, 0u);
-	xi_version = xcb_input_xi_query_version_reply(connection, xi_cookie, NULL);
-	if (!xi_version || xi_version->major_version < 2u)
+	error = NULL;
+	xi_version = xcb_input_xi_query_version_reply(connection, xi_cookie, &error);
+	if (!xi_version)
+		eprintf("could not query XInput version; option -X not supported: %s", xcb_error_message(error));
+	if (xi_version->major_version < 2u)
 		eprintf("XInput 2.0 not available; option -X not supported");
 	free(xi_version);
 
@@ -353,9 +354,10 @@ init_xkb(void)
 	xi_ext = xcb_get_extension_data(connection, &xcb_input_id);
 
 	atom_cookie = xcb_intern_atom(connection, 0u, (uint16_t)STRLEN("Device Node"), "Device Node");
-	atom_reply = xcb_intern_atom_reply(connection, atom_cookie, NULL);
+	error = NULL;
+	atom_reply = xcb_intern_atom_reply(connection, atom_cookie, &error);
 	if (!atom_reply)
-		eprintf("could not intern atom %s; try without option -X", "Device Node");
+		eprintf("could not intern atom %s; try without option -X: %s", "Device Node", xcb_error_message(error));
 	atoms.device_node = atom_reply->atom;
 	free(atom_reply);
 
@@ -365,7 +367,7 @@ init_xkb(void)
 	void_cookie = xcb_input_xi_select_events_checked(connection, screen->root, 1u, (void *)&event_mask);
 	error = xcb_request_check(connection, void_cookie);
 	if (error)
-		eprintf("XInput hierarchy event selection failed; try without option -X");
+		eprintf("XInput hierarchy event selection failed; try without option -X: %s", xcb_error_message(error));
 
 	kbd.ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
 	if (!kbd.ctx)
@@ -454,11 +456,8 @@ compat_map_notify_event(xcb_xkb_compat_map_notify_event_t *e)
 static void
 new_keyboard_notify_event(xcb_xkb_new_keyboard_notify_event_t *e)
 {
-	/* TODO not really sure how to deal with this; why does it even exist */
-	if (e->oldDeviceID == kbd.layout_device_id) {
-		kbd.layout_device_id = e->deviceID;
+	if (e->deviceID == kbd.layout_device_id)
 		keyboard_reload();
-	}
 }
 
 

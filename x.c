@@ -218,11 +218,13 @@ xembed_parent_size(uint16_t *width, uint16_t *height)
 {
 	xcb_get_geometry_cookie_t cookie;
 	xcb_get_geometry_reply_t *reply;
+	xcb_generic_error_t *error;
 
 	cookie = xcb_get_geometry(connection, xembed_parent);
-	reply = xcb_get_geometry_reply(connection, cookie, NULL);
+	error = NULL;
+	reply = xcb_get_geometry_reply(connection, cookie, &error);
 	if (!reply)
-		eprintf("could not get XEmbed socket geometry"); /* TODO include X error message */
+		eprintf("could not get XEmbed socket geometry: %s", xcb_error_message(error));
 
 	*width = reply->width;
 	*height = reply->height;
