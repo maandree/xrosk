@@ -182,11 +182,15 @@ EXTENDED DESCRIPTION
 
 		colour = "colour", ws, component, ws, colour_value, [ws], ";";
 
-		component = comp_window | comp_menu | comp_key | comp_led;
+		delay = "delay", ws, "tooltip", ws, (integer | "eternity"), [ws], ";";
+
+		component = comp_window | comp_menu | comp_tooltip | comp_key | comp_led;
 
 		comp_window = "window";
 
 		comp_menu = "menu", ws, ("border" | "background" | "foreground");
+
+		comp_tooltip = "tooltip", ws, ("border" | "background" | "foreground");
 
 		comp_key = [key_mode, ws], "key", ws, ("background" | "foreground");
 
@@ -242,7 +246,7 @@ EXTENDED DESCRIPTION
 
 		arrangements = arrangement, [ws], [arrangements];
 
-		global = delimiter | common;
+		global = delimiter | delay | colour | common;
 
 		arrangement = arrangement_header, setup;
 

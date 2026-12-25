@@ -420,11 +420,25 @@ is the root element:
 .RI [ ws ],
 .RB \(dq ; \(dq;
 
+.I delay
+=
+.RB \(dq delay \(dq,
+.IR ws ,
+.RB \(dq tooltip \(dq,
+.IR ws ,
+.RI ( integer
+|
+.RB \(dq eternity \(dq),
+.RI [ ws ],
+.RB \(dq ; \(dq;
+
 .I component
 =
 .I comp_window
 |
 .I comp_menu
+|
+.I comp_tooltip
 |
 .I comp_key
 |
@@ -437,13 +451,22 @@ is the root element:
 .I comp_menu
 =
 .RB \(dq menu \(dq,
-ws,
+.IR ws ,
 .RB (\(dq border \(dq
 |
 .RB \(dq background \(dq
 |
 .RB \(dq foreground \(dq)
 
+.I comp_tooltip
+=
+.RB \(dq tooltip \(dq,
+.IR ws ,
+.RB (\(dq border \(dq
+|
+.RB \(dq background \(dq
+|
+.RB \(dq foreground \(dq)
 
 .I comp_key
 =
@@ -459,7 +482,7 @@ ws,
 .I comp_led
 =
 .RB \(dq led \(dq,
-ws,
+.IR ws ,
 .RB (\(dq background \(dq
 |
 .RB \(dq foreground \(dq)
@@ -644,6 +667,10 @@ ws,
 .I global
 =
 .I delimiter
+|
+.I delay
+|
+.I colour
 |
 .IR common ;
 

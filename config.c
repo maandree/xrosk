@@ -510,6 +510,16 @@ parse_uint16(const char **inputp, uint16_t *value_out, uint16_t min, uint16_t ma
 
 
 static int
+parse_uint32(const char **inputp, uint32_t *value_out, uint32_t min, uint32_t max, const char *emsg)
+{
+	uintmax_t value;
+	int ret = parse_uintmax(inputp, &value, min, max, emsg);
+	*value_out = (uint32_t)value;
+	return ret;
+}
+
+
+static int
 parse_int16(const char **inputp, int16_t *value_out, uint16_t min, int16_t max, const char *emsg)
 {
 	uint16_t value;
@@ -944,7 +954,7 @@ parse_key(const char **inputp, struct key *key_out)
 			key_out->text_off = c.ellipsis;
 		}
 	}
-	measure_text(&key_out->metrics, &c.c.text[key_out->text_off]);
+	measure_text_line(&key_out->metrics, &c.c.text[key_out->text_off]);
 
 	return 1;
 }
@@ -978,7 +988,7 @@ parse_led(const char **inputp, struct led *led_out)
 		led_out->text_off = add_text("", 0u);
 	else if (!parse_string(inputp, &led_out->text_off))
 		return 0;
-	measure_text(&led_out->metrics, &c.c.text[led_out->text_off]);
+	measure_text_line(&led_out->metrics, &c.c.text[led_out->text_off]);
 
 	return 1;
 }
@@ -1007,6 +1017,22 @@ parse_colour_directive(const char **inputp)
 		} else if (TRY_CONSUME_KEYWORD(*inputp, "foreground")) {
 			if (!parse_colours(inputp, &c.c.menuitem_text_inactive, &c.c.menuitem_text_inactive_hover,
 					   &c.c.menuitem_text_active, &c.c.menuitem_text_active_hover))
+				return 0;
+		} else {
+			log_errorf(position, "%s", "unrecognised subject colour");
+			return 0;
+		}
+
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "tooltip")) {
+		position = *inputp;
+		if (TRY_CONSUME_KEYWORD(*inputp, "border")) {
+			if (!parse_colour(inputp, &c.c.tooltip_border, 0))
+				return 0;
+		} else if (TRY_CONSUME_KEYWORD(*inputp, "background")) {
+			if (!parse_colour(inputp, &c.c.tooltip, 0))
+				return 0;
+		} else if (TRY_CONSUME_KEYWORD(*inputp, "foreground")) {
+			if (!parse_colour(inputp, &c.c.tooltip_text, 0))
 				return 0;
 		} else {
 			log_errorf(position, "%s", "unrecognised subject colour");
@@ -1111,6 +1137,7 @@ parse_directive(const char **inputp)
 {
 	const char *position = *inputp;
 	uint16_t u16;
+	uint32_t u32;
 	size_t alias_off;
 
 	if (('0' <= **inputp && **inputp <= '9') || **inputp == '{') {
@@ -1235,6 +1262,22 @@ parse_directive(const char **inputp)
 	} else if (TRY_CONSUME_KEYWORD(*inputp, "colour")) {
 		if (!parse_colour_directive(inputp))
 			return 0;
+
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "delay")) {
+		CHECK_IS_GLOBAL("delay");
+		if (!TRY_CONSUME_KEYWORD(*inputp, "tooltip")) {
+			log_errorf(position, "expected 'tooltip'");
+			return 0;
+		}
+		if (TRY_CONSUME_KEYWORD(*inputp, "eternity")) {
+			c.c.tooltip_delay = (struct timespec){-1, 0}; /* negative since 0 means immedately */
+		} else {
+			if (!parse_uint32(inputp, &u32, 0u, UINT32_MAX,
+			                  "expected 'eternity' or an unsigned decimal integer inside the range"))
+				return 0;
+			c.c.tooltip_delay.tv_sec = (time_t)(u32 / 1000u);
+			c.c.tooltip_delay.tv_nsec = (long)(u32 % 1000u) * ONE_MILLISECOND_NSEC;
+		}
 
 	} else {
 		log_errorf(position, "%s", "unrecognised configuration option");
@@ -1526,6 +1569,10 @@ reload_configurations(const char *initial_arrangement)
 	c.c.menuitem_text_inactive_hover = GREY(0xFF);
 	c.c.menuitem_text_active = GREY(0xFF);
 	c.c.menuitem_text_active_hover = GREY(0xFF);
+	c.c.tooltip_border = GREY(0x60);
+	c.c.tooltip = GREY(0x20);
+	c.c.tooltip_text = GREY(0xFF);
+	c.c.tooltip_delay = (struct timespec){0, ONE_SECOND_NSEC / 2L};
 	c.c.window_background = GREY(0x00);
 	c.c.led_inactive = UINT32_C(0x204020);
 	c.c.led_active = UINT32_C(0x00C000);

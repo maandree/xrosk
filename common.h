@@ -1,5 +1,6 @@
 /* See LICENSE file for copyright and license details. */
 #include <linux/uinput.h>
+#include <sys/timerfd.h>
 #include <locale.h>
 #include <libsimple.h>
 #include <libsimple-arg.h>
@@ -23,6 +24,9 @@
 # define PRINTF_FORMAT
 #endif
 
+
+#define ONE_SECOND_NSEC 1000000000L
+#define ONE_MILLISECOND_NSEC (ONE_SECOND_NSEC / 1000L)
 
 #define MAXELEMS(PTR) (SIZE_MAX / sizeof(*(PTR)))
 #define STR(S) S, STRLEN(S)
@@ -145,6 +149,10 @@ struct configurations {
 	uint32_t menuitem_text_inactive_hover;
 	uint32_t menuitem_text_active;
 	uint32_t menuitem_text_active_hover;
+	uint32_t tooltip_border;
+	uint32_t tooltip;
+	uint32_t tooltip_text;
+	struct timespec tooltip_delay;
 	uint32_t window_background;
 	uint32_t key_inactive[N_KEY_MODES];
 	uint32_t key_inactive_hover[N_KEY_MODES];
@@ -213,17 +221,23 @@ size_t get_subrectangles(struct xcb_rectangle_t *rectangles, struct grid_neighbo
 
 /* keyboard.c */
 extern struct arrangement *arrangement;
-extern size_t kbd_hover;
-PURE struct key *key_at(int16_t x, int16_t y);
+extern int key_depressed;
+extern size_t key_hover;
+extern size_t led_hover;
 PURE int key_contains(const struct key *key, int16_t x, int16_t y);
+PURE int led_contains(const struct led *led, int16_t x, int16_t y);
+PURE struct key *key_at(int16_t x, int16_t y);
+PURE struct led *led_at(int16_t x, int16_t y);
 PURE int key_order_compare(const struct key *a, const struct configurations *a_config,
                            const struct key *b, const struct configurations *b_config);
 void transfer_key_states(struct configurations *new_config, size_t arrangement_index);
+int get_current_keysyms(const uint32_t **syms_out, size_t *nsyms_out, const struct key *key);
 void draw_key(struct key *key);
 void draw_all_keys(void);
 void draw_led(struct led *led);
 void draw_all_leds(void);
 void update_keyboard_hover(int redraw);
+void keyboard_leave(void);
 void keyboard_press(int16_t x, int16_t y);
 void keyboard_release(int primary);
 void layout_changed(struct xlayout *move_maybe_new_layout, uint32_t new_mods);
@@ -263,13 +277,25 @@ extern xcb_font_t font;
 void load_font(void);
 const char *parse_string_escape(const char *s, char *buffer_out, size_t *len_out);
 void transcode_text(xcb_char2b_t **out, size_t *sizep, size_t *len_out, const char *text);
+void measure_text_line_segment(struct text_metrics *mtx_out, const char *text, size_t len);
+void measure_text_line(struct text_metrics *mtx_out, const char *text);
 void measure_text(struct text_metrics *mtx_out, const char *text);
 void draw_text(xcb_drawable_t drawable, int16_t x, int16_t y, uint16_t width, uint16_t height, const char *text,
                const struct text_metrics *metrics, uint32_t foreground, uint32_t background, int centred, int always);
 
 
+/* tooltip.c */
+int create_tooltip_timer(void);
+void arm_tooltip_timer(void);
+void disarm_tooltip_timer(void);
+void draw_tooltip(void);
+void hide_tooltip(void);
+void tooltip_timer_expired(void);
+
+
 /* window.c */
 extern xcb_window_t window;
+extern xcb_window_t tooltip;
 extern xcb_window_t menu;
 extern xcb_window_t submenus[256];
 extern xcb_dbe_back_buffer_t window_buffer;

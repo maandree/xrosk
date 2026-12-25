@@ -61,7 +61,7 @@ calculate_root_menu_geometry(void)
 	geometry_join(&widest, &tallest, &reload_metrics);
 	geometry_join(&widest, &tallest, &exit_metrics);
 	for (i = 0u; i < conf.nmenuitems; i++) {
-		measure_text(&metrics, &conf.text[conf.menuitems[i].name_off]);
+		measure_text_line(&metrics, &conf.text[conf.menuitems[i].name_off]);
 		geometry_join(&widest, &tallest, &metrics);
 	}
 
@@ -88,7 +88,7 @@ set_up_submenu(struct menuitem *menuitem)
 	for (i = 0u; i < menuitem->nsubmenus; i++) {
 		submenu = &conf.menuitems[menuitem->subitem_index + i];
 		set_up_submenu(submenu);
-		measure_text(&metrics, &conf.text[submenu->name_off]);
+		measure_text_line(&metrics, &conf.text[submenu->name_off]);
 		geometry_join(&widest, &tallest, &metrics);
 		menuitem->selected |= submenu->selected;
 	}
@@ -160,6 +160,7 @@ show_menu(int16_t root_x, int16_t root_y)
 	uint16_t x, y;
 	size_t i;
 
+	keyboard_leave();
 	monitor_at(&monitor, root_x, root_y);
 	root_x -= monitor.x;
 	root_y -= monitor.y;
@@ -288,7 +289,7 @@ draw_menuitem(size_t index)
 
 	if (index < conf.nmenuitems) {
 		text = &conf.text[conf.menuitems[index].name_off];
-		measure_text(&arrangement_metrics, text);
+		measure_text_line(&arrangement_metrics, text);
 		metrics = &arrangement_metrics;
 		item.y = (int16_t)(index * menuitem_height + 1u);
 	} else if (index == conf.nmenuitems + 0u) {
@@ -502,7 +503,8 @@ menu_click(int16_t x, int16_t y)
 			menuitem = conf.menuitems[menuitem].subitem_index;
 			transfer_key_states(&conf, menuitem);
 			arrangement = &conf.arrangements[menuitem];
-			kbd_hover = NONE;
+			key_hover = NONE;
+			led_hover = NONE;
 			resize_window_for_arrangement();
 		}
 	} else if (menuitem == conf.nmenuitems + 0u) {
@@ -551,7 +553,7 @@ draw_submenuitem(struct menuitem *submenu, size_t level, size_t index)
 
 	if (index < submenu->nsubmenus) {
 		text = &conf.text[conf.menuitems[submenu->subitem_index + index].name_off];
-		measure_text(&arrangement_metrics, text);
+		measure_text_line(&arrangement_metrics, text);
 		metrics = &arrangement_metrics;
 		item.y = (int16_t)(index * submenu->menuitem_height + 1u);
 	} else {
@@ -683,7 +685,8 @@ submenu_click(size_t level, int16_t x, int16_t y)
 		menuitem = conf.menuitems[menuitem].subitem_index;
 		transfer_key_states(&conf, menuitem);
 		arrangement = &conf.arrangements[menuitem];
-		kbd_hover = NONE;
+		key_hover = NONE;
+		led_hover = NONE;
 		resize_window_for_arrangement();
 	}
 	return 1;

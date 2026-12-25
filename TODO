@@ -1,15 +1,8 @@
+Tooltip offset should be configurable. "centre" shall be a legal
+value on either axis (and the default value for the horizontal axis).
+
 Instead of calling transcode_text when the text is being drawn,
 call it when the text is being constructed instead.
-
-Add tooltips that include the full sequence of keycodes
-(include the release-sequence as well if it is different).
-If -X is used, also add all keysyms.
-The tooltip's the default colour should be the same as the
-defaults for the menu, but the background, foreground, and
-border colours should be configurable. Additionally, it should
-be possible to configure the tooltip popup delay:
-	delay tooltip MILLISECONDS;
-If MILLISECONDS is "eternity", tooltips should be disabled.
 
 Fix -X texts (will require more capable font):
 	Avoid printing U+...
@@ -17,7 +10,16 @@ Fix -X texts (will require more capable font):
 	Avoid printing dead_..., print the symbol in another colour.
 	For non-printable characters, print the name abbreviation.
 
-There are currently two ways to press a key: normally click and
-sticky press; sticky should have two subtypes: as it is now
-(manual release) and release-on-release, that is, automatically
-release next time a key release is emitted.
+Add option -r:
+	Instead of key entering sticky mode, it shall enter
+	release-on-release the first time it is clicked, but it is
+	click again, with the same button, it shall enter sticky
+	mode proper. release-on-release means that the key is
+	released once a non-sticky key is release is emitted.
+	Clicking a button that is already in sticky mode shall
+	release it.
+
+Add option -R:
+	Like -r, except sticky on first click and release-on-release
+	on the second click (that is, opposite order) (and release
+	on the third click).

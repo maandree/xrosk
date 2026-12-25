@@ -113,8 +113,8 @@ parse_string_escape(const char *s, char *buffer_out, size_t *len_out)
 }
 
 
-void
-transcode_text(xcb_char2b_t **out, size_t *sizep, size_t *len_out, const char *text)
+static void
+transcode_text_segment(xcb_char2b_t **out, size_t *sizep, size_t *len_out, const char *text, size_t len)
 {
 	const unsigned char *utext = (const unsigned char *)text;
 	uint8_t utf16excess = 0u;
@@ -124,7 +124,7 @@ transcode_text(xcb_char2b_t **out, size_t *sizep, size_t *len_out, const char *t
 	/* The safety of this function relies on validation during configuration parsing */
 
 	*len_out = 0u;
-	for (i = 0u; utext[i]; i++) {
+	for (i = 0u; i < len; i++) {
 		if ((utext[i] & 0xF0u) == 0xF0u) {
 			/* 1110xxxx 10xxxxxx 10xxxxxx -> 4 + 6 + 6 = 16 */
 			*len_out += 2u;
@@ -136,7 +136,7 @@ transcode_text(xcb_char2b_t **out, size_t *sizep, size_t *len_out, const char *t
 	if (*len_out > *sizep)
 		EREALLOCARRAY(*out, *sizep = *len_out);
 
-	for (i = 0u, j = 0u; utext[i]; i++) {
+	for (i = 0u, j = 0u; i < len; i++) {
 		if (!(utext[i] & 0x80u)) {
 			/* 0xxxxxxx */
 			(*out)[j].byte1 = 0u;
@@ -178,7 +178,14 @@ transcode_text(xcb_char2b_t **out, size_t *sizep, size_t *len_out, const char *t
 
 
 void
-measure_text(struct text_metrics *mtx_out, const char *text)
+transcode_text(xcb_char2b_t **out, size_t *sizep, size_t *len_out, const char *text)
+{
+	transcode_text_segment(out, sizep, len_out, text, strlen(text));
+}
+
+
+void
+measure_text_line_segment(struct text_metrics *mtx_out, const char *text, size_t len)
 {
 	static xcb_char2b_t *text16 = NULL;
 	static size_t size = 0u;
@@ -188,19 +195,61 @@ measure_text(struct text_metrics *mtx_out, const char *text)
 	xcb_query_text_extents_reply_t *reply;
 	size_t length;
 
-	transcode_text(&text16, &size, &length, text);
+	transcode_text_segment(&text16, &size, &length, text, len);
 
 	cookie = xcb_query_text_extents(connection, font, (uint32_t)length, text16);
 
 	error = NULL;
 	reply = xcb_query_text_extents_reply(connection, cookie, &error);
 	if (reply == NULL)
-		eprintf("could not measure text \"%s\": %s", text, xcb_error_message(error));
+		eprintf("could not measure text: %s", xcb_error_message(error));
 	mtx_out->left = (int16_t)MIN(reply->overall_left, INT16_MAX);
 	mtx_out->ascent = MAX(reply->overall_ascent, font_ascent);
 	mtx_out->descent = MAX(reply->overall_descent, font_descent);
 	mtx_out->width = (int16_t)MIN(reply->overall_width, INT16_MAX);
 	free(reply);
+}
+
+
+void
+measure_text_line(struct text_metrics *mtx_out, const char *text)
+{
+	measure_text_line_segment(mtx_out, text, strlen(text));
+}
+
+
+void
+measure_text(struct text_metrics *mtx_out, const char *text)
+{
+	struct text_metrics mtx;
+	const char *end;
+	size_t len;
+	int16_t right;
+
+	end = strchrnul(text, '\n');
+	len = (size_t)(end - text);
+
+	measure_text_line_segment(mtx_out, text, len);
+	text = &end[!!*end];
+
+	if (!*text)
+		return;
+
+	right = mtx_out->left + mtx_out->width;
+
+	do {
+		end = strchrnul(text, '\n');
+		len = (size_t)(end - text);
+
+		measure_text_line_segment(&mtx, text, len);
+		text = &end[!!*end];
+
+		mtx_out->ascent += (int16_t)(mtx.ascent + mtx.descent);
+		right = MAX(right, (int16_t)(mtx.left + mtx.width));
+		mtx_out->left = MIN(mtx_out->left, mtx.left);
+	} while (*text);
+
+	mtx_out->width = (int16_t)(right - mtx_out->left);
 }
 
 

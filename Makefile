@@ -10,6 +10,7 @@ OBJ =\
 	keyboard.o\
 	output.o\
 	text.o\
+	tooltip.o\
 	window.o\
 	x.o\
 	xkb.o\

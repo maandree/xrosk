@@ -1,7 +1,6 @@
 /* See LICENSE file for copyright and license details. */
 #include "common.h"
 
-#define ONE_SECOND_NSEC 1000000000L
 #define MIN_TIMEGAP_NSEC (ONE_SECOND_NSEC / 20L)
 
 
@@ -9,7 +8,34 @@ static struct xlayout layout;
 static uint32_t active_mods;
 
 struct arrangement *arrangement;
-size_t kbd_hover = NONE;
+int key_depressed = 0;
+size_t key_hover = NONE;
+size_t led_hover = NONE;
+
+
+static int
+contains(const xcb_rectangle_t *rects, size_t nrects, int16_t x, int16_t y)
+{
+	size_t i;
+	for (i = 0u; i < nrects; i++)
+		if (in_rectangle(&rects[i], x, y))
+			return 1;
+	return 0;
+}
+
+
+int
+key_contains(const struct key *key, int16_t x, int16_t y)
+{
+	return contains(&conf.displayed_rectangles[key->rectangles_off], key->nrectangles, x, y);
+}
+
+
+int
+led_contains(const struct led *led, int16_t x, int16_t y)
+{
+	return contains(&conf.displayed_rectangles[led->rectangles_off], led->nrectangles, x, y);
+}
 
 
 struct key *
@@ -24,15 +50,15 @@ key_at(int16_t x, int16_t y)
 }
 
 
-int
-key_contains(const struct key *key, int16_t x, int16_t y)
+struct led *
+led_at(int16_t x, int16_t y)
 {
-	const xcb_rectangle_t *rects = &conf.displayed_rectangles[key->rectangles_off];
+	struct led *leds = &conf.leds[arrangement->leds_off];
 	size_t i;
-	for (i = 0u; i < key->nrectangles; i++)
-		if (in_rectangle(&rects[i], x, y))
-			return 1;
-	return 0;
+	for (i = 0u; i < arrangement->nleds; i++)
+		if (led_contains(&leds[i], x, y))
+			return &leds[i];
+	return NULL;
 }
 
 
@@ -108,13 +134,85 @@ transfer_key_states(struct configurations *new_config, size_t arrangement_index)
 }
 
 
+PURE static int
+is_u32_in_array(const uint32_t *array, size_t n, uint32_t value)
+{
+	size_t i;
+	for (i = 0u; i < n; i++)
+		if (array[i] == value)
+			return 1;
+	return 0;
+}
+
+
+PURE static size_t
+find_level(size_t key, uint32_t mods)
+{
+	size_t i, n, off;
+	uint8_t keytype;
+
+	keytype = layout.keys_data[key].type;
+	mods &= layout.keytypes[keytype].modifiers;
+	off = layout.keytypes[keytype].levels_off;
+	n = layout.keytypes[keytype].nlevels;
+
+	for (i = 0u; i < n; i++)
+		if (is_u32_in_array(&layout.values[layout.levels[off + i].off], layout.levels[off + i].n, mods))
+			return i;
+
+	return 0u;
+}
+
+
+PURE static size_t
+get_layout_index(const struct key *key)
+{
+	size_t i;
+	uint8_t keycode;
+
+	if (key->nkeycodes != 1u)
+		return NONE;
+	if (conf.keycodes[key->pressed_keycodes_off] > UINT8_MAX)
+		return NONE;
+	keycode = (uint8_t)conf.keycodes[key->pressed_keycodes_off];
+
+	i = 0u;
+	while (i < layout.nkeys && layout.keys_keycode[i] < keycode)
+		i++;
+	if (i == layout.nkeys)
+		return NONE;
+	if (layout.keys_keycode[i] != keycode)
+		return NONE;
+
+	return i;
+}
+
+
+int
+get_current_keysyms(const uint32_t **syms_out, size_t *nsyms_out, const struct key *key)
+{
+	size_t index = get_layout_index(key);
+	size_t level;
+	const struct xlayout_level *lvl;
+
+	if (index == NONE)
+		return 0;
+
+	level = find_level(index, active_mods);
+	lvl = &layout.levels[layout.keys_levels_off[index] + level];
+	*syms_out = &layout.values[lvl->off];
+	*nsyms_out = lvl->n;
+	return 1;
+}
+
+
 static void
 draw_key_with_text(struct key *key, const char *text_opt, const struct text_metrics *metrics)
 {
 	static struct timespec last_activate_time;
 
 	struct timespec timegap;
-	int hovered = (size_t)(key - &conf.keys[arrangement->keys_off]) == kbd_hover;
+	int hovered = (size_t)(key - &conf.keys[arrangement->keys_off]) == key_hover;
 	uint32_t key_colour, text_colour;
 	int16_t x, y;
 	uint16_t w, h;
@@ -175,7 +273,7 @@ draw_key_level(struct key *key, size_t layout_index, size_t level)
 		static struct text_metrics mtx;
 		if (!measured) {
 			measured = 1;
-			measure_text(&mtx, "...");
+			measure_text_line(&mtx, "...");
 		}
 		draw_key_with_text(key, "...", &mtx);
 
@@ -184,7 +282,7 @@ draw_key_level(struct key *key, size_t layout_index, size_t level)
 		static struct text_metrics mtx;
 		if (!measured) {
 			measured = 1;
-			measure_text(&mtx, "NoSymbol");
+			measure_text_line(&mtx, "NoSymbol");
 		}
 		draw_key_with_text(key, "NoSymbol", &mtx);
 
@@ -195,42 +293,10 @@ draw_key_level(struct key *key, size_t layout_index, size_t level)
 }
 
 
-
-static int
-is_u32_in_array(const uint32_t *array, size_t n, uint32_t value)
-{
-	size_t i;
-	for (i = 0u; i < n; i++)
-		if (array[i] == value)
-			return 1;
-	return 0;
-}
-
-
-static size_t
-find_level(size_t key, uint32_t mods)
-{
-	size_t i, n, off;
-	uint8_t keytype;
-
-	keytype = layout.keys_data[key].type;
-	mods &= layout.keytypes[keytype].modifiers;
-	off = layout.keytypes[keytype].levels_off;
-	n = layout.keytypes[keytype].nlevels;
-
-	for (i = 0u; i < n; i++)
-		if (is_u32_in_array(&layout.values[layout.levels[off + i].off], layout.levels[off + i].n, mods))
-			return i;
-
-	return 0u;
-}
-
-
 void
 draw_key(struct key *key)
 {
-	size_t i;
-	uint8_t keycode;
+	size_t index;
 
 	if (!display_x_layout) {
 	no_x_layout:
@@ -238,21 +304,11 @@ draw_key(struct key *key)
 		return;
 	}
 
-	if (key->nkeycodes != 1u)
-		goto no_x_layout;
-	if (conf.keycodes[key->pressed_keycodes_off] > UINT8_MAX)
-		goto no_x_layout;
-	keycode = (uint8_t)conf.keycodes[key->pressed_keycodes_off];
-
-	i = 0u;
-	while (i < layout.nkeys && layout.keys_keycode[i] < keycode)
-		i++;
-	if (i == layout.nkeys)
-		goto no_x_layout;
-	if (layout.keys_keycode[i] != keycode)
+	index = get_layout_index(key);
+	if (index == NONE)
 		goto no_x_layout;
 
-	draw_key_level(key, i, find_level(i, active_mods));
+	draw_key_level(key, index, find_level(index, active_mods));
 }
 
 
@@ -336,13 +392,25 @@ draw_all_leds(void)
 
 
 void
+keyboard_leave(void)
+{
+	key_hover = NONE;
+	led_hover = NONE;
+	disarm_tooltip_timer();
+	hide_tooltip();
+}
+
+
+void
 update_keyboard_hover(int redraw)
 {
 	struct key *key, *keys = &conf.keys[arrangement->keys_off];
+	struct led *led, *leds = &conf.leds[arrangement->leds_off];
 	xcb_generic_error_t *error;
 	xcb_query_pointer_cookie_t cookie;
 	xcb_query_pointer_reply_t *reply;
 	size_t index, previous;
+	int arm = 0;
 
 	if (!window_mapped || window_resize_pending)
 		return;
@@ -358,17 +426,33 @@ update_keyboard_hover(int redraw)
 
 	key = key_at(reply->win_x, reply->win_y);
 	index = key ? (size_t)(key - keys) : NONE;
-	if (!redraw) {
-		kbd_hover = index;
-	} else if (index != kbd_hover) {
-		previous = kbd_hover;
-		kbd_hover = index;
-		if (previous != NONE) draw_key(&keys[previous]);
-		if (index    != NONE) draw_key(&keys[index]);
-		present_window();
+	if (index != key_hover) {
+		previous = key_hover;
+		key_hover = index;
+		arm = 1;
+		if (redraw) {
+			if (previous != NONE) draw_key(&keys[previous]);
+			if (index    != NONE) draw_key(&keys[index]);
+			present_window();
+		}
+	}
+
+	led = led_at(reply->win_x, reply->win_y);
+	index = led ? (size_t)(led - leds) : NONE;
+	if (index != led_hover) {
+		led_hover = index;
+		arm = 1;
 	}
 
 	free(reply);
+
+	if (arm) {
+		if ((key || led) && !key_depressed)
+			arm_tooltip_timer();
+		else
+			disarm_tooltip_timer();
+		hide_tooltip();
+	}
 }
 
 
@@ -420,16 +504,20 @@ keyboard_press(int16_t x, int16_t y)
 	if (window_resize_pending)
 		return;
 
+	key_depressed = 1;
+	disarm_tooltip_timer();
+	hide_tooltip();
+
 	keys = &conf.keys[arrangement->keys_off];
 	key = key_at(x, y);
-	previous = kbd_hover;
+	previous = key_hover;
 	if (key) {
-		kbd_hover = (size_t)(key - keys);
+		key_hover = (size_t)(key - keys);
 		if (previous != NONE)
 			draw_key(&keys[previous]);
 		toggle_key(key);
-	} else if (kbd_hover != NONE) {
-		kbd_hover = NONE;
+	} else if (key_hover != NONE) {
+		key_hover = NONE;
 		draw_key(&keys[previous]);
 		present_window();
 	}
@@ -440,9 +528,14 @@ void
 keyboard_release(int primary)
 {
 	struct key *keys = &conf.keys[arrangement->keys_off];
-	if (kbd_hover != NONE && keys[kbd_hover].active)
-		if (get_key_mode(&keys[kbd_hover]) != (primary ? STICKY : NORMAL))
-			toggle_key(&keys[kbd_hover]);
+
+	if (key_hover != NONE && keys[key_hover].active)
+		if (get_key_mode(&keys[key_hover]) != (primary ? STICKY : NORMAL))
+			toggle_key(&keys[key_hover]);
+
+	key_depressed = 0;
+	if (key_hover != NONE || led_hover != NONE)
+		arm_tooltip_timer();
 }
 
 

@@ -708,7 +708,7 @@ retry:
 
 	ret = emalloc(offsetof(struct measured_text, text) + (size_t)len + 1u);
 	memcpy(ret->text, buf, (size_t)len + 1u);
-	measure_text(&ret->metrics, ret->text);
+	measure_text_line(&ret->metrics, ret->text);
 
 	cache = ereallocarray(cache, cache_size + 1u, sizeof(*cache));
 	cache_keysyms = ereallocarray(cache_keysyms, cache_size + 1u, sizeof(*cache_keysyms));

@@ -603,6 +603,28 @@ create_menu_window(void)
 }
 
 
+static void
+create_tooltip_window(void)
+{
+	uint32_t values[] = {
+		conf.tooltip,
+		1u,
+		1u,
+		XCB_EVENT_MASK_EXPOSURE
+	};
+
+	tooltip = xcb_generate_id(connection);
+	xcb_create_window(connection, XCB_COPY_FROM_PARENT, tooltip,
+	                  screen->root, 0, 0, 1u, 1u, 0u,
+	                  XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
+	                  XCB_CW_BACK_PIXEL |
+	                  XCB_CW_EVENT_MASK |
+	                  XCB_CW_OVERRIDE_REDIRECT |
+	                  XCB_CW_SAVE_UNDER,
+	                  values);
+}
+
+
 void
 create_windows(void)
 {
@@ -623,6 +645,7 @@ create_windows(void)
 
 	create_main_window();
 	create_menu_window();
+	create_tooltip_window();
 
 	fill_gc = xcb_generate_id(connection);
 	text_gc = xcb_generate_id(connection);
@@ -693,6 +716,8 @@ event_expose(xcb_generic_event_t *event)
 	size_t level;
 	if (e->window == window && !window_resize_pending)
 		draw_window();
+	else if (e->window == tooltip)
+		draw_tooltip();
 	else if (e->window == menu)
 		draw_menu();
 	else if (get_submenu(&level, e->window))
@@ -743,8 +768,10 @@ void
 event_unmap_notify(xcb_generic_event_t *event)
 {
 	xcb_unmap_notify_event_t *e = (void *)(unsigned char *)event;
-	if (e->window == window)
+	if (e->window == window) {
 		window_mapped = 0;
+		keyboard_leave();
+	}
 }
 
 
@@ -798,6 +825,7 @@ event_button_press(xcb_generic_event_t *event)
 				keyboard_press(e->event_x, e->event_y);
 			pressing |= e->detail;
 		} else if (e->detail == 3u && !pressing) {
+			window_leave();
 			show_menu(e->root_x, e->root_y);
 		}
 	}

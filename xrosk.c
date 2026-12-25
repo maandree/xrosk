@@ -205,7 +205,7 @@ main(int argc, char *argv[])
 {
 	const char *initial_arrangement = NULL;
 	xcb_generic_event_t *event;
-	struct pollfd fds[2];
+	struct pollfd fds[3];
 
 	ARGBEGIN {
 	case 'b':
@@ -291,8 +291,11 @@ main(int argc, char *argv[])
 	xcb_flush(connection);
 
 	fds[0].fd = xcb_get_file_descriptor(connection);
+	fds[2].fd = create_tooltip_timer();
+
 	fds[0].events = POLLIN;
 	fds[1].events = POLLIN;
+	fds[2].events = POLLIN;
 
 	for (;;) {
 		while ((event = xcb_poll_for_event(connection))) {
@@ -344,20 +347,23 @@ main(int argc, char *argv[])
 				continue;
 			eprintf("poll:");
 		}
+
 		if (fds[0].revents & (POLLERR | POLLHUP | POLLNVAL))
 			break;
-		if (fds[1].revents & POLLIN) {
+
+		if (fds[1].revents & POLLIN)
 			update_keyboard_leds();
+
+		if (fds[2].revents & POLLIN)
+			tooltip_timer_expired();
+
+		if ((fds[1].revents | fds[2].revents) & POLLIN)
 			xcb_flush(connection);
-		}
 	}
 
 	release_everything();
 	tear_down_keyboard();
-
-	if (running)
-		eprintf("lost connection to the X server");
 	xcb_disconnect(connection);
 	free(home_config_file);
-	return EXIT_SUCCESS;
+	return 0;
 }

@@ -3,6 +3,7 @@
 
 
 xcb_window_t window;
+xcb_window_t tooltip;
 xcb_window_t menu;
 xcb_window_t submenus[256];
 xcb_dbe_back_buffer_t window_buffer;
@@ -50,8 +51,8 @@ calculate_window_geometry(void)
 void
 init_ui_elements(void)
 {
-	measure_text(&reload_metrics, "Reload");
-	measure_text(&exit_metrics, "Exit");
+	measure_text_line(&reload_metrics, "Reload");
+	measure_text_line(&exit_metrics, "Exit");
 }
 
 
@@ -91,10 +92,11 @@ window_leave(void)
 {
 	struct key *keys = &conf.keys[arrangement->keys_off];
 	size_t previous;
-	if (kbd_hover != NONE) {
-		previous = kbd_hover;
-		kbd_hover = NONE;
+	if (key_hover != NONE) {
+		previous = key_hover;
+		key_hover = NONE;
 		draw_key(&keys[previous]);
 		present_window();
 	}
+	keyboard_leave();
 }
