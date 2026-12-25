@@ -622,6 +622,10 @@ create_tooltip_window(void)
 	                  XCB_CW_OVERRIDE_REDIRECT |
 	                  XCB_CW_SAVE_UNDER,
 	                  values);
+
+	if (xcb_get_extension_data(connection, &xcb_shape_id)->present)
+		xcb_shape_rectangles(connection, XCB_SHAPE_SO_SET, XCB_SHAPE_SK_INPUT,
+		                     XCB_CLIP_ORDERING_UNSORTED, tooltip, 0, 0, 0u, NULL);
 }
 
 

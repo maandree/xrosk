@@ -184,6 +184,12 @@ EXTENDED DESCRIPTION
 
 		delay = "delay", ws, "tooltip", ws, (integer | "eternity"), [ws], ";";
 
+		tooltip-offset = "tooltip-offset", ws, tooltip_offset, [ws, tooltip_offset], [ws], ";";
+
+		tooltip_offset = "centre" | signed_integer;
+
+		signed_integer = ["-"], integer;
+
 		component = comp_window | comp_menu | comp_tooltip | comp_key | comp_led;
 
 		comp_window = "window";
@@ -246,7 +252,7 @@ EXTENDED DESCRIPTION
 
 		arrangements = arrangement, [ws], [arrangements];
 
-		global = delimiter | delay | colour | common;
+		global = delimiter | delay | tooltip-offset | colour | common;
 
 		arrangement = arrangement_header, setup;
 

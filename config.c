@@ -106,6 +106,7 @@ struct configurations_state {
 	size_t alias_arrangement;
 	size_t delimiter_off;
 	const char *initial_arrangement;
+	uint8_t has_tooltip_offset : 1;
 };
 
 
@@ -500,6 +501,53 @@ parse_uintmax(const char **inputp, uintmax_t *value_out, uintmax_t min, uintmax_
 
 
 static int
+parse_intmax(const char **inputp, intmax_t *value_out, intmax_t min, intmax_t max, const char *emsg)
+{
+	uintmax_t value;
+	int negative = 0;
+	char *end;
+
+	if (min >= 0) {
+		if (!parse_uintmax(inputp, &value, (uintmax_t)min, (uintmax_t)max, emsg))
+			return 0;
+		*value_out = (intmax_t)value;
+		return 1;
+	}
+
+	switch ((*inputp)[0u]) {
+	case '-':
+		negative = 1;
+		/* fall through */
+	case '+':
+		++*inputp;
+		break;
+	default:
+		break;
+	}
+
+	if ((*inputp)[0] == '0') {
+		if ('0' <= (*inputp)[1] && (*inputp)[1] <= '9') {
+			log_errorf(*inputp, "integers may not have leading zeroes");
+			return 0;
+		}
+	} else if ('0' > (*inputp)[0] || (*inputp)[0] > '9') {
+	invalid:
+		log_errorf(*inputp, "%s [%ji, %ji]",
+		           emsg ? emsg : "expected decimal integer inside the range",
+		           min, max);
+		return 0;
+	}
+
+	errno = 0;
+	*value_out = strtoimax(&(*inputp)[-negative], &end, 10);
+	if (errno || *value_out < min || *value_out > max)
+		goto invalid;
+	*inputp = end;
+	return 1;
+}
+
+
+static int
 parse_uint16(const char **inputp, uint16_t *value_out, uint16_t min, uint16_t max, const char *emsg)
 {
 	uintmax_t value;
@@ -520,13 +568,28 @@ parse_uint32(const char **inputp, uint32_t *value_out, uint32_t min, uint32_t ma
 
 
 static int
-parse_int16(const char **inputp, int16_t *value_out, uint16_t min, int16_t max, const char *emsg)
+parse_int16(const char **inputp, int16_t *value_out, int16_t min, int16_t max, const char *emsg)
 {
-	uint16_t value;
-	if (!parse_uint16(inputp, &value, min, (uint16_t)max, emsg))
+	intmax_t value;
+	if (!parse_intmax(inputp, &value, min, max, emsg))
 		return 0;
 	*value_out = (int16_t)value;
 	return 1;
+}
+
+
+static int
+parse_tooltip_offset(const char **inputp, int16_t *offset_out, uint8_t *centred_out)
+{
+	if (TRY_CONSUME_KEYWORD(*inputp, "centre")) {
+		*offset_out = 0;
+		*centred_out = 1u;
+		return 1;
+	} else {
+		*centred_out = 0u;
+		return parse_int16(inputp, offset_out, -INT16_MAX, INT16_MAX,
+		                   "expected 'centre' or a decimal integer inside the range");
+	}
 }
 
 
@@ -620,8 +683,8 @@ parse_rectangle(const char **inputp, struct xcb_rectangle_t *rectangle_out)
 {
 	return parse_uint16(inputp, &rectangle_out->width, 1u, (uint16_t)INT16_MAX, NULL) && consume_symbol(inputp, 'x') &&
 	       parse_uint16(inputp, &rectangle_out->height, 1u, (uint16_t)INT16_MAX, NULL) && consume_symbol(inputp, '+') &&
-	       parse_int16(inputp, &rectangle_out->x, 0u, INT16_MAX, NULL) && consume_symbol(inputp, '+') &&
-	       parse_int16(inputp, &rectangle_out->y, 0u, INT16_MAX, NULL);
+	       parse_int16(inputp, &rectangle_out->x, 0, INT16_MAX, NULL) && consume_symbol(inputp, '+') &&
+	       parse_int16(inputp, &rectangle_out->y, 0, INT16_MAX, NULL);
 }
 
 
@@ -1263,6 +1326,23 @@ parse_directive(const char **inputp)
 		if (!parse_colour_directive(inputp))
 			return 0;
 
+	} else if (TRY_CONSUME_KEYWORD(*inputp, "tooltip-offset")) {
+		CHECK_IS_GLOBAL("tooltip-offset");
+		if (c.has_tooltip_offset) {
+			log_errorf(position, "'%s' already configured", "tooltip-offset");
+			return 0;
+		}
+		c.has_tooltip_offset = 1u;
+		if (!parse_tooltip_offset(inputp, &c.c.tooltip_offset_x, &c.c.tooltip_offset_x_centred))
+			return 0;
+		skip_whitespace(inputp);
+		if (**inputp == ';') {
+			c.c.tooltip_offset_y = c.c.tooltip_offset_x;
+			c.c.tooltip_offset_y_centred = c.c.tooltip_offset_x_centred;
+		} else if (!parse_tooltip_offset(inputp, &c.c.tooltip_offset_y, &c.c.tooltip_offset_y_centred)) {
+			return 0;
+		}
+
 	} else if (TRY_CONSUME_KEYWORD(*inputp, "delay")) {
 		CHECK_IS_GLOBAL("delay");
 		if (!TRY_CONSUME_KEYWORD(*inputp, "tooltip")) {
@@ -1573,6 +1653,10 @@ reload_configurations(const char *initial_arrangement)
 	c.c.tooltip = GREY(0x20);
 	c.c.tooltip_text = GREY(0xFF);
 	c.c.tooltip_delay = (struct timespec){0, ONE_SECOND_NSEC / 2L};
+	c.c.tooltip_offset_x = 0;
+	c.c.tooltip_offset_y = 16;
+	c.c.tooltip_offset_x_centred = 1u;
+	c.c.tooltip_offset_y_centred = 0u;
 	c.c.window_background = GREY(0x00);
 	c.c.led_inactive = UINT32_C(0x204020);
 	c.c.led_active = UINT32_C(0x00C000);

@@ -7,6 +7,7 @@
 #include <libutf8.h>
 #include <xcb/dbe.h>
 #include <xcb/randr.h>
+#include <xcb/shape.h>
 #include <xcb/xcb.h>
 #include <xcb/xinput.h>
 #include <xcb/xkb.h>
@@ -140,6 +141,10 @@ struct configurations {
 	size_t nmenuitems;
 	char *text;
 	uint8_t max_level;
+	uint8_t tooltip_offset_x_centred;
+	uint8_t tooltip_offset_y_centred;
+	int16_t tooltip_offset_x;
+	int16_t tooltip_offset_y;
 	uint32_t menu_border;
 	uint32_t menuitem_inactive;
 	uint32_t menuitem_inactive_hover;

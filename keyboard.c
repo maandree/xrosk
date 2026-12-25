@@ -447,11 +447,11 @@ update_keyboard_hover(int redraw)
 	free(reply);
 
 	if (arm) {
+		hide_tooltip();
 		if ((key || led) && !key_depressed)
 			arm_tooltip_timer();
 		else
 			disarm_tooltip_timer();
-		hide_tooltip();
 	}
 }
 

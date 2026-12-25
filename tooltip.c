@@ -4,8 +4,6 @@
 
 #define TOOLTIP_HORIZONTAL_PADDING 8u
 #define TOOLTIP_VERTICAL_PADDING 4u
-#define TOOLTIP_HORIZONTAL_OFFSET 16
-#define TOOLTIP_VERTICAL_OFFSET 16
 
 
 static int tooltip_timer_fd = -1;
@@ -172,12 +170,18 @@ show_tooltip(void)
 	if (tooltip_height > monitor.height)
 		tooltip_height = monitor.height;
 
-	x = root_x + (int32_t)TOOLTIP_HORIZONTAL_OFFSET;
-	y = root_y + (int32_t)TOOLTIP_VERTICAL_OFFSET;
-	if (x + (int32_t)tooltip_width > (int32_t)monitor.x + (int32_t)monitor.width)
-		x = (int32_t)root_x - (int32_t)TOOLTIP_HORIZONTAL_OFFSET - (int32_t)tooltip_width;
-	if (y + (int32_t)tooltip_height > (int32_t)monitor.y + (int32_t)monitor.height)
-		y = (int32_t)root_y - (int32_t)TOOLTIP_VERTICAL_OFFSET - (int32_t)tooltip_height;
+	if (conf.tooltip_offset_x_centred)
+		x = (int32_t)root_x - (int32_t)tooltip_width / 2;
+	else
+		x = (int32_t)root_x + conf.tooltip_offset_x;
+	if (conf.tooltip_offset_y_centred)
+		y = (int32_t)root_y - (int32_t)tooltip_height / 2;
+	else
+		y = (int32_t)root_y + conf.tooltip_offset_y;
+	if (!conf.tooltip_offset_x_centred && x + (int32_t)tooltip_width > (int32_t)monitor.x + (int32_t)monitor.width)
+		x = (int32_t)root_x - conf.tooltip_offset_x - (int32_t)tooltip_width;
+	if (!conf.tooltip_offset_y_centred && y + (int32_t)tooltip_height > (int32_t)monitor.y + (int32_t)monitor.height)
+		y = (int32_t)root_y - conf.tooltip_offset_y - (int32_t)tooltip_height;
 	x = MAX(x, (int32_t)monitor.x);
 	y = MAX(y, (int32_t)monitor.y);
 	x = MIN(x, (int32_t)monitor.x + (int32_t)monitor.width - (int32_t)tooltip_width);
@@ -212,7 +216,7 @@ arm_tooltip_timer(void)
 {
 	static struct itimerspec timerspec = {{0, 0}, {0, 0}};
 
-	if (tooltip_timer_fd < 0)
+	if (tooltip_timer_fd < 0 || conf.tooltip_delay.tv_sec < 0)
 		return;
 
 	if (conf.tooltip_delay.tv_sec || conf.tooltip_delay.tv_nsec) {
